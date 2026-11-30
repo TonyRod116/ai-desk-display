@@ -68,12 +68,14 @@ namespace AiDeskDisplay
             ((Button)window.FindName("Close")).Click += (sender, args) => window.Close();
             Restore();
             UpdateMode();
-            liveMode.Click += (sender, args) =>
+            RoutedEventHandler modeChanged = (sender, args) =>
             {
                 UpdateMode();
                 if (viewer != null && viewer.CoreWebView2 != null)
                     viewer.CoreWebView2.Navigate(Page);
             };
+            liveMode.Checked += modeChanged;
+            liveMode.Unchecked += modeChanged;
             window.Loaded += async (sender, args) => await OpenViewer();
             window.Closing += (sender, args) => Save();
             window.Closed += (sender, args) =>
