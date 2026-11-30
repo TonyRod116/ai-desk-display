@@ -36,8 +36,8 @@
 Drag it into a corner, resize it, and hit the pin to keep it over your other apps. Pick an animated background and track the **weekly quota in 7 segments** and the **five-hour quota in 5**, where available. The tiny diver has yet to offer useful token budgeting advice.
 
 <p align="center">
-  <a href="docs/images/windows-desktop.png"><img src="docs/images/windows-desktop.png" width="355" alt="Deep Blue desktop scene with segmented Claude, Codex and Gemini quota bars"></a><br>
-  <sub>Deep Blue in the desktop layout with sample readings.</sub>
+  <a href="docs/images/windows-desktop.gif"><img src="docs/images/windows-desktop.gif" width="390" alt="Four animated Windows scenes from dawn to night, with segmented Claude, Codex and Gemini quota bars"></a><br>
+  <sub>Isometric City at dawn · Blue Lightning by day · Tidal Rush at sunset · Deep Blue at night. Sample readings.</sub>
 </p>
 
 For your own quotas, use **Connect live data** from the Start menu, then switch the app from **Sample data** to **Live data**. Live readings use the official clients in Ubuntu/WSL. [Windows setup and troubleshooting](docs/windows-desktop.md).

@@ -29,4 +29,4 @@
 
 - Deep Blue (`token_tv/tablet_web/game-underwater.js`, `scripts/prepare_game_underwater.py`, `scripts/underwater_sprites.py`) and its README preview (`docs/images/tablet-picture-underwater.gif`) are 100% original procedural 16-bit pixel art generated in code with no ROMs or external artwork.
 
-- The Windows installer bundles the original procedural versions of Isometric City, Tidal Rush, Deep Blue and Blue Lightning. Its README preview (`docs/images/windows-desktop.png`) uses Deep Blue with synthetic quotas. The installer includes the license and notices for its Microsoft WebView2 SDK components.
+- The Windows installer bundles the original procedural versions of Isometric City, Tidal Rush, Deep Blue and Blue Lightning. Its README GIF (`docs/images/windows-desktop.gif`) shows all four scenes with simulated local times and synthetic quotas. The installer includes the license and notices for its Microsoft WebView2 SDK components.
