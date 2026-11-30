@@ -20,7 +20,7 @@ class UsageStore:
                      for a in accounts}
 
     def refresh(self):
-        with ThreadPoolExecutor(max_workers=min(4, len(self.accounts))) as executor:
+        with ThreadPoolExecutor(max_workers=min(4, max(1, len(self.accounts)))) as executor:
             rows = list(executor.map(self.fetch, self.accounts))
         with self.lock:
             for row in rows:

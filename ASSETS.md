@@ -28,3 +28,5 @@
 - The maintainer specifically authorized the README GIFs of the actual Blue Lightning, Token Run and Peaceful House scenes. They were captured locally with fictional usage and computer readings. The GIFs show artwork from privately supplied games and media; their underlying ROMs, source images, videos and prepared atlases are not included. This permission does not establish rights to redistribute that artwork outside this project.
 
 - Deep Blue (`token_tv/tablet_web/game-underwater.js`, `scripts/prepare_game_underwater.py`, `scripts/underwater_sprites.py`) and its README preview (`docs/images/tablet-picture-underwater.gif`) are 100% original procedural 16-bit pixel art generated in code with no ROMs or external artwork.
+
+- The Windows installer bundles the original procedural versions of Isometric City, Tidal Rush, Deep Blue and Blue Lightning. Its README preview (`docs/images/windows-desktop.png`) uses Deep Blue with synthetic quotas. The installer includes the license and notices for its Microsoft WebView2 SDK components.

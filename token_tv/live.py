@@ -222,6 +222,19 @@ def handler(store, preferences=None, board_control=None, history=None):
             if path == "/":
                 body = HTML.encode()
                 content_type = "text/html; charset=utf-8"
+            elif path == '/desktop/status':
+                if (self.headers.get('X-AI-Desk-Client') != 'windows-v1'
+                        or self.headers.get('Origin') is not None
+                        or self.headers.get('Sec-Fetch-Site') is not None):
+                    self.send_error(403, 'Local desktop client only')
+                    return
+                from token_tv.gemini_usage import read_gemini_record
+                from token_tv.tablet_snapshot import tablet_snapshot
+
+                filtered = tablet_snapshot(snapshot, gemini_record=read_gemini_record())
+                filtered['quota_connected'] = True
+                filtered['desktop_protocol'] = 1
+                body = json.dumps(filtered, separators=(',', ':')).encode()
             elif path in ASSETS:
                 body, content_type = asset(path)
             elif path == "/snapshot":
@@ -391,10 +404,11 @@ def main():
     parser.add_argument("--output", help="Write a normalized snapshot rather than stdout")
     parser.add_argument("--state-dir", default=".runtime")
     parser.add_argument("--restore-display", action="store_true")
+    parser.add_argument("--desktop-only", action="store_true", help="allow a local Gemini-only desktop monitor")
     args = parser.parse_args()
     if args.host not in ('127.0.0.1', 'localhost'):
         parser.error('This installation only serves the dashboard on localhost')
-    config = load_config(args.config)
+    config = load_config(args.config, allow_empty=args.desktop_only)
     policy = None
     if config.get('local_only'):
         from token_tv.local_usage import LocalPolicy, fetch_local

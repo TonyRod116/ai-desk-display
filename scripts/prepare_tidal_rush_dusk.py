@@ -573,6 +573,7 @@ def build(destination):
         lambda p: p.write_text(json.dumps(raw, separators=(',', ':'))),
         512 * 1024,
     )
+    media.save_thumbnail(surf.thumbnail(plate, GEOMETRY, palm), destination / 'thumb-surf.webp')
     media.update_manifest(
         'surf',
         media.scene_entry(

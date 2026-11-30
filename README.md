@@ -2,18 +2,19 @@
 
 <p align="center">
   <strong>100% free, open-source desk display for your Claude, Codex &amp; Gemini quotas — plus live PC vitals.</strong><br>
-  Give an old tablet or a tiny ESP32 touchscreen a far better job than collecting dust.
+  Give an old tablet, a tiny ESP32 touchscreen, or a corner of your Windows desktop a better job.
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/price-$0_(MIT_License)-2ea44f?style=flat-square" alt="Free, MIT License"></a>
   <img src="https://img.shields.io/badge/runs-100%25_local-1f6feb?style=flat-square" alt="100% local">
   <img src="https://img.shields.io/badge/tracks-Claude_%2B_Codex_%2B_Gemini_%2B_PC-f59e0b?style=flat-square" alt="Tracks Claude, Codex, Gemini and PC">
-  <img src="https://img.shields.io/badge/displays-Tablet_%2B_ESP32-8b5cf6?style=flat-square" alt="Tablet and ESP32 displays">
+  <img src="https://img.shields.io/badge/displays-Windows_%2B_Tablet_%2B_ESP32-8b5cf6?style=flat-square" alt="Windows, tablet and ESP32 displays">
 </p>
 
 <p align="center">
-  <a href="#try-it-in-60-seconds">Try the 60-second demo</a> ·
+  <a href="https://github.com/TonyRod116/ai-desk-display/releases/download/v0.2.0/AI-Desk-Display-Setup-x64.exe"><strong>Download for Windows</strong></a> ·
+  <a href="#try-it-in-60-seconds">Try it in a browser</a> ·
   <a href="#put-it-on-your-desk">Install it for free</a> ·
   <a href="#one-old-tablet-zero-wasted-space">Tablet scenes</a> ·
   <a href="#eight-screens-zero-boredom">NerdMiner / ESP32</a>
@@ -28,13 +29,28 @@
 
 ---
 
+## A little world on your Windows desktop
+
+**[Download AI Desk Display for Windows](https://github.com/TonyRod116/ai-desk-display/releases/download/v0.2.0/AI-Desk-Display-Setup-x64.exe)** and open it from the Start menu. The installer is free and opens straight into animated scenes with clearly labeled sample data. Your tablet can stay in the drawer.
+
+Drag it into a corner, resize it, and hit the pin to keep it over your other apps. Pick an animated background and track the **weekly quota in 7 segments** and the **five-hour quota in 5**, where available. The tiny diver has yet to offer useful token budgeting advice.
+
+<p align="center">
+  <a href="docs/images/windows-desktop.png"><img src="docs/images/windows-desktop.png" width="355" alt="Deep Blue desktop scene with segmented Claude, Codex and Gemini quota bars"></a><br>
+  <sub>Deep Blue in the desktop layout with sample readings.</sub>
+</p>
+
+For your own quotas, use **Connect live data** from the Start menu, then switch the app from **Sample data** to **Live data**. Live readings use the official clients in Ubuntu/WSL. [Windows setup and troubleshooting](docs/windows-desktop.md).
+
+---
+
 ## Why put this on your desk?
 
 | What you get | Why it’s actually useful |
 | :--- | :--- |
-| **Live AI quotas at a glance** | Weekly remaining **%** & reset countdowns for **Claude**, **Codex**, and **Gemini** (via Google Antigravity `agy` on the tablet), **5-hour limits**, **saved resets** when reported, and Codex **extra credits** when your week hits zero. No more tab-switching mid-flow. |
+| **Live AI quotas at a glance** | Weekly remaining **%** and reset countdowns for **Claude**, **Codex**, and **Gemini** (via Google Antigravity on the tablet and Windows). See available **5-hour limits**, **saved resets** on supported displays, and Codex **extra credits** when your week hits zero. |
 | **Live PC vitals on the dock** | CPU & GPU load and temps, RAM usage, free disk space, and top active apps — without sacrificing a monitor. |
-| **One project, two desk toys** | Run it on any **old tablet** (browser or offline-ready Android app), a **NerdMiner V2 / ESP32 touchscreen**, or **both at once**. Also supports **GeekMagic SmallTV Ultra**. |
+| **Pick your desk toy** | Use the **Windows app**, an **old tablet** (browser or offline-ready Android app), or a **NerdMiner V2 / ESP32 touchscreen**. The **GeekMagic SmallTV Ultra** works too. |
 | **90s–2000s arcade & cozy worlds** | Tap the clock to enter **Picture Mode**, swipe scenes, sync lighting to sunrise/sunset & real weather (including bioluminescent night dives in **Deep Blue**), dim automatically at night, and get optional low-quota chimes. |
 | **Built for real Wi-Fi** | Holds steady across brief hiccups instead of flashing blanks, and shows honest dashes if data is actually missing (unknown is *never* faked as `0%`). |
 | **Actually free & 100% local** | **MIT-licensed**, zero subscriptions, zero cloud relay, zero extra API keys. Uses the Claude Code / Codex CLI / Antigravity (`agy`) logins already on your machine. |
@@ -141,6 +157,7 @@ AI Desk Display is **completely free** — no paywalls, no accounts to create. L
 1. **Connect your PC** — Sign in to Claude Code, the Codex CLI, or both, and follow the [computer setup guide](docs/setup.md) to start the local monitor and readers. For **Gemini** quotas on the tablet, run `python scripts/install_gemini_statusline.py` once to hook into Antigravity’s local `statusLine` metadata (read-only, zero credentials stored).
 2. **Pick your display:**
    - **Tablet:** follow the [tablet guide](docs/tablet.md) to connect over Wi-Fi, plus the optional [Android app](docs/tablet-app.md) if you want full-screen offline scene caching.
+   - **Windows:** run the [desktop installer](#a-little-world-on-your-windows-desktop). It can use its bundled monitor or a current checkout's local monitor.
    - **ESP32 / NerdMiner V2:** check your exact board in the [hardware guide](docs/hardware.md) and flash via the [firmware guide](firmware/board/README.md) *(note: flashing replaces whatever was on the board, including the miner)*.
    - **GeekMagic SmallTV Ultra:** has [its own setup guide](docs/smalltv-ultra.md) — no firmware flashing required.
 

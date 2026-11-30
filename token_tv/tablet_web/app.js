@@ -51,6 +51,8 @@
       alert_week:'semana', alert_five:'5 h', alert_renewed:'renovada', alert_full:'casi lleno', alert_sound_hint:'Toca una vez en cualquier sitio para activar el sonido.' }
   };
   const $ = (selector, root = document) => root.querySelector(selector);
+  const desktopView = new URLSearchParams(window.location.search).get('desktop') === '1';
+  if (desktopView) document.body.classList.add('desktop-view');
   const clock = $('#clock'), date = $('#date');
   const weatherBox = $('#weather'), wxIcon = $('#wx-icon'), wxTemp = $('#wx-temp'), wxText = $('#wx-text');
   const fullButton = $('#fullscreen'), fullStatus = $('#fullscreen-status');
@@ -107,6 +109,7 @@
   /* The tablet's OWN settings, kept on the PC (the small screen has its own, in its own control room). These are the defaults until they arrive. */
   const DEFAULT_SETTINGS = { scene: 'auto', disabled_scenes: [], motion: 'auto', auto: { mode: 'daypart', minutes: 20, rotate: [], parts: { dawn: [], day: [], dusk: [], night: [] } }, night: { enabled: true, start: '23:00', end: '07:30', level: 25, clock_only: false },
     sound: { enabled: true, volume: 60, at_night: false }, alerts: { quota: 10, disk: 5, resets: true }, photos: { seconds: 20 }, place: { lat: 41.39, lon: 2.17 }, weather: { enabled: false } };
+  if (desktopView) DEFAULT_SETTINGS.scene = 'city-iso';
   function cleanSettings(value, schema = DEFAULT_SETTINGS, prefix = '') {
     const out = {};
     if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -157,11 +160,11 @@
     keys.forEach((key, i) => {
       if (i === keys.length - 1) { into[key] = value; out[key] = value; } else { into = into[key]; out[key] = out[key] || {}; out = out[key]; }
     });
-    assignDeep(pendingPatch, patch);
+    if (!desktopView) assignDeep(pendingPatch, patch);
     settingsRevision++;
     keepSettings();
     clearTimeout(patchTimer);
-    patchTimer = setTimeout(sendSettings, 350);
+    if (!desktopView) patchTimer = setTimeout(sendSettings, 350);
     settingsChanged(path);
   }
   async function sendSettings() {
@@ -364,6 +367,7 @@
   if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) navigator.userAgentData.getHighEntropyValues(['platformVersion', 'model']).then((v) => { platInfo = ((v.platformVersion || '') + ' ' + (v.model || '')).trim(); }).catch(() => {});
   let reportTimer = 0;
   function report(why, delay = 0) {
+    if (desktopView) return;
     clearTimeout(reportTimer);
     reportTimer = setTimeout(() => {
       try {
@@ -582,7 +586,7 @@
     tile('auto-day', null, words[language].auto_day_title, settings.scene === 'auto' && settings.auto.mode === 'daypart');
     tile('auto-rotate', null, words[language].auto_rotate_title, settings.scene === 'auto' && settings.auto.mode === 'rotate');
     if (photos.length) tile('photos', null, words[language].scene_photos, settings.scene === 'photos');
-    $('#scene-manage').hidden = availableScenes.length < 2;
+    $('#scene-manage').hidden = desktopView || availableScenes.length < 2;
     enabledScenes().forEach((name) => tile(name, sceneThumbnail(name), sceneNames[name][language === 'es' ? 1 : 0], settings.scene === name));
     if (!sceneDialog.open && (availableScenes.length || photos.length)) sceneDialog.showModal();
   }
@@ -823,6 +827,7 @@
   let pictureMode = false;
   function pictureLabel() { intro.setAttribute('aria-label', words[language][pictureMode ? 'picture_off' : 'picture_on']); intro.setAttribute('aria-pressed', String(pictureMode)); }
   function setPicture(on) {
+    if (desktopView && !on) return;
     pictureMode = on; resetPictureTouches(); document.body.classList.toggle('picture', on); pictureLabel();
     setStored('tablet-picture-mode', on ? '1' : '0');
     if (on) goPage('home'); fit();
@@ -955,7 +960,7 @@
   }
   function render() {
     const chip = $('#connection'); chip.dataset.state = connection === 'online' ? 'ok' : 'error';
-    $('.chip-text', chip).textContent = words[language][connection];
+    $('.chip-text', chip).textContent = desktopView && latest?.demo ? 'SAMPLE DATA' : words[language][connection];
     provider('codex',latest?.providers?.codex); provider('claude',latest?.providers?.claude); provider('gemini',latest?.providers?.gemini); pictureQuota();
     hardware(latest?.metrics);
     if (window.TabletPanels) TabletPanels.renderComputer();
@@ -1086,8 +1091,17 @@
   settingsChanged('*');
   fit();
   if (bridge) keepAwake();
-  setLanguage(getStored('tablet-preview-language')); loadSettings(); loadScenes(); loadPhotos(); refresh(); loadWeather();
-  if (getStored('tablet-picture-mode') === '1') setPicture(true);
+  setLanguage(getStored('tablet-preview-language'));
+  if (desktopView) {
+    settingsLoaded = true;
+    intro.removeAttribute('role');
+    intro.removeAttribute('tabindex');
+    setPicture(true);
+    loadScenes(); refresh();
+  } else {
+    loadSettings(); loadScenes(); loadPhotos(); refresh(); loadWeather();
+    if (getStored('tablet-picture-mode') === '1') setPicture(true);
+  }
   let offlineRevision = offlineInfo()?.revision || '';
   let offlinePhase = '';
   function checkOffline() {

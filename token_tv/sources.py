@@ -106,7 +106,7 @@ class RPC:
         self.reader.join(timeout=1)
 
 
-def load_config(path):
+def load_config(path, *, allow_empty=False):
     data = json.loads(Path(path).read_text())
     if set(data) - {"accounts", "device_url", "poll_seconds", "font", "display_style", "display_rotation_seconds", "display_album_faces", "local_only", "automatic_codex_resets", "automatic_claude_usage", "automatic_claude_resets", "board_display", "display_enabled"}:
         raise ValueError("Unsupported configuration field")
@@ -156,7 +156,9 @@ def load_config(path):
         if not data.get('local_only') and not account.get("email"):
             raise ValueError("Expected account identity is required")
         seen.add(key)
-    if not seen:
+    empty_desktop = (allow_empty and data.get('local_only') and data.get('display_enabled') is False
+                     and not data.get('device_url') and not data.get('board_display'))
+    if not seen and not empty_desktop:
         raise ValueError("At least one account is required")
     return data
 

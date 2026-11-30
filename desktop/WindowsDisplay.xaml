@@ -1,0 +1,70 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="AI Desk Display" Width="430" Height="555" MinWidth="330" MinHeight="310"
+        WindowStyle="None" ResizeMode="CanResize" Background="#11161E"
+        FontFamily="Segoe UI" Foreground="#F5F8FD" UseLayoutRounding="True">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="33" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="9"/>
+  </shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style x:Key="ChromeButton" TargetType="{x:Type ButtonBase}">
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="{x:Type ButtonBase}">
+            <Border x:Name="Surface" CornerRadius="5" Background="{TemplateBinding Background}" BorderBrush="Transparent" BorderThickness="1">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="Background" Value="#283645"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#CFE0FF"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="#AABAC9"/>
+      <Setter Property="Width" Value="28"/>
+      <Setter Property="Height" Value="26"/>
+      <Setter Property="Margin" Value="2,0,0,0"/>
+      <Setter Property="shell:WindowChrome.IsHitTestVisibleInChrome" Value="True"/>
+    </Style>
+    <Style x:Key="ToggleStyle" TargetType="{x:Type ToggleButton}" BasedOn="{StaticResource ChromeButton}">
+      <Style.Triggers>
+        <Trigger Property="IsChecked" Value="True">
+          <Setter Property="Background" Value="#1A392F"/>
+          <Setter Property="Foreground" Value="#84E7B6"/>
+        </Trigger>
+      </Style.Triggers>
+    </Style>
+  </Window.Resources>
+  <Border BorderBrush="#384657" BorderThickness="1" CornerRadius="9">
+    <Grid>
+      <Grid.RowDefinitions><RowDefinition Height="38"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <DockPanel Margin="10,0,7,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <ToggleButton x:Name="LiveMode" Style="{StaticResource ToggleStyle}" Width="82" FontSize="12"
+                        Content="Sample data" AutomationProperties.Name="Show live data"
+                        ToolTip="Switch modes. Use Connect live data in the Start menu to set up the local readers."/>
+          <ToggleButton x:Name="Pin" Style="{StaticResource ToggleStyle}" ToolTip="Keep on top" AutomationProperties.Name="Keep on top">
+            <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5" StrokeLineJoin="Round"
+                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
+                  Data="M 5,2 L 11,2 L 10,3.5 L 10,6 L 12,8 L 12,9 L 4,9 L 4,8 L 6,6 L 6,3.5 Z M 8,9 L 8,14"/>
+          </ToggleButton>
+          <Button x:Name="Minimize" Style="{StaticResource ChromeButton}" ToolTip="Minimize"
+                  AutomationProperties.Name="Minimize" Content="&#x2212;" FontSize="16"/>
+          <Button x:Name="Close" Style="{StaticResource ChromeButton}" ToolTip="Close"
+                  AutomationProperties.Name="Close" Content="&#x00D7;" FontSize="17"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="✳" Foreground="#93E6B9" FontSize="15" Margin="0,0,7,0" VerticalAlignment="Center"/>
+          <TextBlock Text="AI Desk Display" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+      </DockPanel>
+      <Grid Grid.Row="1" x:Name="Viewport" Margin="6,0,6,6">
+        <TextBlock x:Name="Message" Text="Opening scenes…" Margin="18"
+                   TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+      </Grid>
+    </Grid>
+  </Border>
+</Window>
