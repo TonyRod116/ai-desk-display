@@ -228,10 +228,10 @@ def handler(store, preferences=None, board_control=None, history=None):
                         or self.headers.get('Sec-Fetch-Site') is not None):
                     self.send_error(403, 'Local desktop client only')
                     return
-                from token_tv.gemini_usage import read_gemini_record
+                from token_tv.gemini_usage import read_live_gemini_record
                 from token_tv.tablet_snapshot import tablet_snapshot
 
-                filtered = tablet_snapshot(snapshot, gemini_record=read_gemini_record())
+                filtered = tablet_snapshot(snapshot, gemini_record=read_live_gemini_record())
                 filtered['quota_connected'] = True
                 filtered['desktop_protocol'] = 1
                 body = json.dumps(filtered, separators=(',', ':')).encode()

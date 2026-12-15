@@ -3,22 +3,66 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
+from scripts import gemini_usage_refresh
 from token_tv.gemini_usage import (
     GEMINI_FRESH_SECONDS,
     GEMINI_MAX_HOLD_SECONDS,
     GEMINI_SOURCE,
+    capture_agy_usage,
     capture_gemini,
     gemini_tablet_provider,
     parse_agy_quota,
     read_gemini_record,
+    read_live_gemini_record,
 )
 
 NOW = 1_780_000_000
 
 
 class GeminiUsageTests(unittest.TestCase):
+    def test_older_cli_never_receives_usage_as_a_potential_prompt(self):
+        agy = '/example/bin/agy'
+        with patch.object(gemini_usage_refresh.shutil, 'which', return_value=agy), \
+                patch.object(gemini_usage_refresh.signal, 'signal'), \
+                patch.object(gemini_usage_refresh, 'command', return_value=b'1.5.21\n') as command, \
+                patch('sys.stderr', new_callable=StringIO):
+            self.assertEqual(gemini_usage_refresh.main(), 1)
+            command.assert_called_once_with(agy, '--version', timeout=5)
+
+    def test_usage_command_uses_only_gemini_buckets_and_replaces_missing_windows(self):
+        gemini = [
+            {'id': 'gemini-weekly', 'remaining_fraction': .72, 'reset_time': NOW + 370_000},
+            {'id': 'gemini-5h', 'remaining_fraction': .44, 'reset_time': NOW + 6_000},
+        ]
+        other = [{'id': '3p-5h', 'remaining_fraction': 1, 'reset_time': NOW + 6_000}]
+        payload = {'command': {'name': 'usage', 'data': {'groups': [
+            {'name': 'Gemini Models', 'buckets': gemini},
+            {'name': 'Other models', 'buckets': other},
+        ]}}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'usage.json'
+            self.assertTrue(capture_agy_usage(payload, path, NOW))
+            weekly = gemini_tablet_provider(read_gemini_record(path), NOW)
+            self.assertEqual(weekly['weekly']['remaining'], 72)
+            self.assertEqual(weekly['session']['remaining'], 44)
+            gemini.pop()
+            self.assertTrue(capture_agy_usage(payload, path, NOW + 10))
+            self.assertIsNone(gemini_tablet_provider(read_gemini_record(path), NOW + 10)['session'])
+            gemini.clear()
+            self.assertFalse(capture_agy_usage(payload, path, NOW + 20))
+            self.assertEqual(read_gemini_record(path)['fetched_at'], NOW + 10)
+
+    def test_live_reader_prefers_recent_official_usage_over_statusline(self):
+        official = {'fetched_at': NOW - 10}
+        statusline = {'fetched_at': NOW}
+        with patch('token_tv.gemini_usage.read_gemini_record', side_effect=[official, official, statusline]):
+            self.assertIs(read_live_gemini_record(NOW), official)
+            self.assertIs(read_live_gemini_record(NOW + 900), statusline)
+
     def test_parses_official_agy_gemini_weekly_and_five_hour_payload(self):
         payload = {
             'email': 'private@example.test',

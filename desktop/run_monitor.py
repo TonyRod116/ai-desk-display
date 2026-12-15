@@ -38,11 +38,22 @@ def listening():
         return False
 
 
-def configure(path):
+def choose_gemini(directory, existing_setup):
+    if not shutil.which('agy'):
+        return False
+    choice = directory / 'gemini-usage'
+    if existing_setup and choice.is_file():
+        return choice.read_text(encoding='ascii').strip() == 'yes'
+    consent = input('Enable Antigravity Gemini quota checks every two minutes while this console is open? [y/N] ')
+    enabled = consent.strip().lower() in ('y', 'yes')
+    choice.write_text('yes\n' if enabled else 'no\n', encoding='ascii')
+    return enabled
+
+
+def configure(path, gemini):
     print('Connect the official clients signed into your accounts in this WSL distribution.')
     print('Entering an email enables that provider’s read-only quota checks while this console is open.')
     accounts = []
-    gemini = False
     for name in READERS:
         if not cli_path(name):
             print(f'{name.title()} CLI not found in WSL. Install and sign in there if you want its quotas.')
@@ -51,13 +62,6 @@ def configure(path):
         if email:
             accounts.append({'key': name, 'alias': name.title(), 'provider': name,
                              'email': email, 'source_home': PROVIDERS[name][1]})
-    if shutil.which('agy'):
-        consent = input('Enable Gemini quota capture through the local Antigravity status line? [y/N] ').strip().lower()
-        if consent in ('y', 'yes'):
-            subprocess.run([sys.executable, '-B', str(ROOT / 'scripts/install_gemini_statusline.py'),
-                            '--python', sys.executable, '--keep-existing'], check=True)
-            print('Run an Antigravity session in WSL to refresh Gemini once the hook is installed.')
-            gemini = True
     if not accounts and not gemini:
         raise SystemExit('Choose at least one provider. Sign in to its official CLI in WSL and retry.')
     names = {account['provider'] for account in accounts}
@@ -87,8 +91,9 @@ def run(directory):
         print('The live monitor is already running. Switch the Windows app from Sample data to Live data.')
         return
     config = directory / 'config.json'
+    gemini = choose_gemini(directory, existing_setup=config.exists())
     if not config.exists():
-        configure(config)
+        configure(config, gemini)
     data = load_config(config, allow_empty=True)
     children = []
     try:
@@ -108,6 +113,8 @@ def run(directory):
             if data.get(flags[name]):
                 children.append(subprocess.Popen([sys.executable, '-B', '-m', 'scripts.' + script.removesuffix('.py'),
                                                   '--config', str(config)], cwd=ROOT))
+        if gemini:
+            children.append(subprocess.Popen([sys.executable, '-B', '-m', 'scripts.gemini_usage_refresh'], cwd=ROOT))
         print('Ready. Switch AI Desk Display to Live data. Keep this console open for updates.')
         monitor.wait()
     finally:

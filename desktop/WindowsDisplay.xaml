@@ -46,6 +46,10 @@
           <ToggleButton x:Name="LiveMode" Style="{StaticResource ToggleStyle}" Width="82" FontSize="12"
                         Content="Sample data" AutomationProperties.Name="Show live data"
                         ToolTip="Switch modes. Use Connect live data in the Start menu to set up the local readers."/>
+          <Button x:Name="Mini" Style="{StaticResource ChromeButton}" Width="31" Content="Mini" FontSize="11"
+                  ToolTip="Show the compact quota panel" AutomationProperties.Name="Show Mini"/>
+          <Button x:Name="Micro" Style="{StaticResource ChromeButton}" Width="38" Content="Micro" FontSize="11"
+                  ToolTip="Show quota icons by the Windows clock" AutomationProperties.Name="Show Micro"/>
           <ToggleButton x:Name="Pin" Style="{StaticResource ToggleStyle}" ToolTip="Keep on top" AutomationProperties.Name="Keep on top">
             <Path Width="13" Height="13" Stretch="Uniform" StrokeThickness="1.5" StrokeLineJoin="Round"
                   Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"
@@ -58,7 +62,7 @@
         </StackPanel>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <TextBlock Text="✳" Foreground="#93E6B9" FontSize="15" Margin="0,0,7,0" VerticalAlignment="Center"/>
-          <TextBlock Text="AI Desk Display" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <TextBlock Text="AI Desk" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </StackPanel>
       </DockPanel>
       <Grid Grid.Row="1" x:Name="Viewport" Margin="6,0,6,6">

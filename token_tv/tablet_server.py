@@ -472,8 +472,8 @@ def local_snapshot():
             body = response.read(DATA_LIMIT + 1)
         if len(body) > DATA_LIMIT:
             return None
-        from token_tv.gemini_usage import read_gemini_record
-        return tablet_snapshot(json.loads(body), gemini_record=read_gemini_record())
+        from token_tv.gemini_usage import read_live_gemini_record
+        return tablet_snapshot(json.loads(body), gemini_record=read_live_gemini_record())
     except (OSError, ValueError, TypeError, urllib.error.URLError):
         return None
 

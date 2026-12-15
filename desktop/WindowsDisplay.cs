@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
@@ -13,6 +15,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Markup;
+using System.Windows.Media;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using Microsoft.Web.WebView2.Core;
@@ -22,6 +25,8 @@ namespace AiDeskDisplay
 {
     internal sealed class WindowsDisplay
     {
+        private enum ViewMode { Full, Mini, Micro }
+
         private const string Origin = "https://ai-desk-display.example/";
         private const string Page = Origin + "index.html?desktop=1";
         private const string SettingsKey = @"Software\AIDeskDisplay\WindowsViewer";
@@ -33,6 +38,9 @@ namespace AiDeskDisplay
         };
         private readonly string content = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "viewer");
         private readonly Window window;
+        private readonly Window miniWindow;
+        private readonly ItemsControl miniRows;
+        private readonly TextBlock miniMode;
         private readonly ToggleButton liveMode;
         private readonly ToggleButton pin;
         private readonly Grid viewport;
@@ -43,21 +51,59 @@ namespace AiDeskDisplay
         }) { Timeout = TimeSpan.FromSeconds(3), MaxResponseContentBufferSize = 32768 };
         private readonly DispatcherTimer accessibility = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3) };
         private WebView2 viewer;
+        private TaskbarQuotas tray;
         private string catalog;
-        private bool closed;
+        private ViewMode mode;
+        private bool closed, readingCompact;
 
         [STAThread]
         private static void Main()
         {
-            var app = new Application();
-            app.Run(new WindowsDisplay().window);
+            const string instanceName = @"Local\AiDeskDisplay.WindowsViewer";
+            using (var reopen = new EventWaitHandle(false, EventResetMode.AutoReset, instanceName + ".Open"))
+            using (var owner = new Mutex(false, instanceName))
+            {
+                bool primary;
+                try { primary = owner.WaitOne(0); }
+                catch (AbandonedMutexException) { primary = true; }
+                if (!primary)
+                {
+                    reopen.Set();
+                    return;
+                }
+
+                RegisteredWaitHandle activation = null;
+                try
+                {
+                    var app = new Application { ShutdownMode = ShutdownMode.OnMainWindowClose };
+                    var display = new WindowsDisplay();
+                    app.MainWindow = display.window;
+                    app.Startup += (sender, args) => display.ShowView(display.mode);
+                    activation = ThreadPool.RegisterWaitForSingleObject(reopen, (state, timedOut) =>
+                    {
+                        if (!app.Dispatcher.HasShutdownStarted)
+                            app.Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,
+                                new Action(() => display.ShowView(ViewMode.Full)));
+                    }, null, Timeout.Infinite, false);
+                    app.Run();
+                }
+                finally
+                {
+                    if (activation != null) activation.Unregister(null);
+                    owner.ReleaseMutex();
+                }
+            }
         }
 
         private WindowsDisplay()
         {
             using (Stream layout = Assembly.GetExecutingAssembly().GetManifestResourceStream("AiDeskDisplay.Layout"))
                 window = (Window)XamlReader.Load(layout);
+            using (Stream layout = Assembly.GetExecutingAssembly().GetManifestResourceStream("AiDeskDisplay.MiniLayout"))
+                miniWindow = (Window)XamlReader.Load(layout);
 
+            miniRows = (ItemsControl)miniWindow.FindName("MiniRows");
+            miniMode = (TextBlock)miniWindow.FindName("MiniMode");
             liveMode = (ToggleButton)window.FindName("LiveMode");
             pin = (ToggleButton)window.FindName("Pin");
             viewport = (Grid)window.FindName("Viewport");
@@ -66,6 +112,20 @@ namespace AiDeskDisplay
             pin.Unchecked += (sender, args) => window.Topmost = false;
             ((Button)window.FindName("Minimize")).Click += (sender, args) => window.WindowState = WindowState.Minimized;
             ((Button)window.FindName("Close")).Click += (sender, args) => window.Close();
+            ((Button)window.FindName("Mini")).Click += (sender, args) => ShowView(ViewMode.Mini);
+            ((Button)window.FindName("Micro")).Click += (sender, args) => ShowView(ViewMode.Micro);
+            ((Button)miniWindow.FindName("Expand")).Click += (sender, args) => ShowView(ViewMode.Full);
+            ((Button)miniWindow.FindName("Exit")).Click += (sender, args) => window.Close();
+            var microItem = new MenuItem { Header = "Show Micro by the clock" };
+            microItem.Click += (sender, args) => ShowView(ViewMode.Micro);
+            miniWindow.ContextMenu = new ContextMenu();
+            miniWindow.ContextMenu.Items.Add(microItem);
+            PropertyChangedEventHandler workAreaChanged = (sender, args) =>
+            {
+                if (mode == ViewMode.Mini && args.PropertyName == "WorkArea")
+                    miniWindow.Dispatcher.BeginInvoke(new Action(DockMini));
+            };
+            SystemParameters.StaticPropertyChanged += workAreaChanged;
             Restore();
             UpdateMode();
             RoutedEventHandler modeChanged = (sender, args) =>
@@ -76,12 +136,14 @@ namespace AiDeskDisplay
             };
             liveMode.Checked += modeChanged;
             liveMode.Unchecked += modeChanged;
-            window.Loaded += async (sender, args) => await OpenViewer();
             window.Closing += (sender, args) => Save();
             window.Closed += (sender, args) =>
             {
                 closed = true;
                 accessibility.Stop();
+                SystemParameters.StaticPropertyChanged -= workAreaChanged;
+                if (tray != null) tray.Dispose();
+                miniWindow.Close();
                 if (viewer != null) viewer.Dispose();
                 monitor.Dispose();
             };
@@ -89,6 +151,11 @@ namespace AiDeskDisplay
             {
                 try
                 {
+                    if (mode != ViewMode.Full)
+                    {
+                        await RefreshCompact();
+                        return;
+                    }
                     if (viewer == null || viewer.CoreWebView2 == null) return;
                     string value = await viewer.ExecuteScriptAsync(@"(() => {
                         if (!document.body?.classList.contains('stage-on')) return 'Opening scenes.';
@@ -100,6 +167,83 @@ namespace AiDeskDisplay
                 }
                 catch (InvalidOperationException) { }
             };
+        }
+
+        private async void ShowView(ViewMode next)
+        {
+            if (closed) return;
+            mode = next;
+            accessibility.Start();
+            if (next != ViewMode.Micro && tray != null) tray.Hide();
+            if (next != ViewMode.Mini && miniWindow.IsVisible) miniWindow.Hide();
+            if (next == ViewMode.Full)
+            {
+                window.Show();
+                if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
+                window.Activate();
+                if (viewer == null) await OpenViewer();
+                else viewer.Visibility = Visibility.Visible;
+                return;
+            }
+
+            if (viewer != null) viewer.Visibility = Visibility.Collapsed;
+            if (window.IsVisible) window.Hide();
+            bool sample = liveMode.IsChecked != true;
+            RenderCompact(sample ? json.Deserialize<FeedSnapshot>(Sample()) : null, sample);
+            if (next == ViewMode.Mini)
+            {
+                DockMini();
+                miniWindow.Show();
+            }
+            else
+            {
+                if (tray == null)
+                    tray = new TaskbarQuotas(() => ShowView(ViewMode.Mini), () => ShowView(ViewMode.Full), () => window.Close());
+                tray.Show((QuotaRow[])miniRows.ItemsSource);
+            }
+            await RefreshCompact();
+        }
+
+        private void DockMini()
+        {
+            if (closed) return;
+            const double gap = 6;
+            Rect work = SystemParameters.WorkArea;
+            miniWindow.Left = Math.Max(work.Left, work.Right - miniWindow.Width - gap);
+            miniWindow.Top = Math.Max(work.Top, work.Bottom - miniWindow.Height - gap);
+        }
+
+        private async Task RefreshCompact()
+        {
+            if (closed || readingCompact || mode == ViewMode.Full) return;
+            readingCompact = true;
+            try
+            {
+                bool sample = liveMode.IsChecked != true;
+                string data = sample ? Sample() : await ReadMonitor();
+                if (closed || mode == ViewMode.Full || sample != (liveMode.IsChecked != true)) return;
+                FeedSnapshot snapshot = null;
+                try { snapshot = json.Deserialize<FeedSnapshot>(data); }
+                catch (ArgumentException) { }
+                catch (InvalidOperationException) { }
+                RenderCompact(snapshot, sample);
+            }
+            finally { readingCompact = false; }
+        }
+
+        private void RenderCompact(FeedSnapshot snapshot, bool sample)
+        {
+            long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            var data = snapshot ?? new FeedSnapshot();
+            var readings = new[]
+            {
+                new QuotaRow("Codex", (DrawingImage)miniWindow.FindResource("CodexMark"), data.Provider("codex"), now, sample),
+                new QuotaRow("Claude", (DrawingImage)miniWindow.FindResource("ClaudeMark"), data.Provider("claude"), now, sample),
+                new QuotaRow("Gemini", (DrawingImage)miniWindow.FindResource("GeminiMark"), data.Provider("gemini"), now, sample)
+            };
+            miniMode.Text = sample ? "Sample data" : "Live data";
+            miniRows.ItemsSource = readings;
+            if (mode == ViewMode.Micro && tray != null) tray.Refresh(readings);
         }
 
         private void UpdateMode()
@@ -136,7 +280,6 @@ namespace AiDeskDisplay
                 core.WebResourceRequested += Route;
                 core.Navigate(Page);
                 message.Visibility = Visibility.Collapsed;
-                accessibility.Start();
             }
             catch (Exception error)
             {
@@ -249,6 +392,9 @@ namespace AiDeskDisplay
                 if (key == null) return;
                 liveMode.IsChecked = Equals(key.GetValue("Live"), 1);
                 pin.IsChecked = Equals(key.GetValue("Pinned"), 1);
+                var savedMode = key.GetValue("ViewMode");
+                if (savedMode is int && Enum.IsDefined(typeof(ViewMode), savedMode))
+                    mode = (ViewMode)(int)savedMode;
                 var saved = key.GetValue("Bounds") as string;
                 if (String.IsNullOrEmpty(saved)) return;
                 try
@@ -278,6 +424,7 @@ namespace AiDeskDisplay
                 if (!bounds.IsEmpty) key.SetValue("Bounds", bounds.ToString(CultureInfo.InvariantCulture));
                 key.SetValue("Pinned", window.Topmost ? 1 : 0, RegistryValueKind.DWord);
                 key.SetValue("Live", liveMode.IsChecked == true ? 1 : 0, RegistryValueKind.DWord);
+                key.SetValue("ViewMode", (int)mode, RegistryValueKind.DWord);
             }
         }
     }

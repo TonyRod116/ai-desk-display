@@ -4,7 +4,7 @@ The installer runs on Windows 10 or 11 x64 and installs for your Windows user. T
 
 ## Open the app
 
-1. Download **AI-Desk-Display-Setup-x64.exe** from the [Windows release](https://github.com/TonyRod116/ai-desk-display/releases/tag/v0.2.0).
+1. Download **AI-Desk-Display-Setup-x64.exe** from the [latest Windows release](https://github.com/TonyRod116/ai-desk-display/releases/latest).
 2. Run Setup and open **AI Desk Display** from the Start menu. The animation and sample quotas are ready to try without WSL or provider accounts.
 3. Use the scene selector at the top. Drag the header to move the app, drag an edge to resize it, and click the pin to keep it above your other apps. It remembers its position, size, and your choices.
 
@@ -12,13 +12,21 @@ The app uses the Microsoft Edge WebView2 Runtime. If Windows reports that it is 
 
 The installer is unsigned. The release includes `SHA256SUMS.txt` if you want to check your download. In PowerShell, run `Get-FileHash .\AI-Desk-Display-Setup-x64.exe -Algorithm SHA256` in the download folder and compare it to the release checksum.
 
+## Choose a display mode
+
+- **Animated view.** The three columns show weekly quota left and the time until renewal. Claude and Gemini show a separate five-hour meter and countdown when available.
+- **Mini.** Click **Mini** in the header to keep the three providers in a small panel. Hover over a provider for its reset countdowns. The arrow restores the animated view.
+- **Micro.** Click **Micro** in the header or choose **Show Micro by the clock** from Mini's right-click menu. The gray fill is weekly quota left, the line at the right shows time until reset, and the small lower bar is the five-hour quota when available. Hover over an icon for the numbers. Fullscreen apps on that monitor hide the meters until you leave fullscreen.
+
+If Windows puts the Micro icons under the overflow arrow, move them next to the clock in **Settings → Personalization → Taskbar → Other system tray icons**. Right-click a Micro icon for view options, or open AI Desk Display from Start to restore the animated view.
+
 ## Connect live data
 
 1. Install [Ubuntu in WSL](https://learn.microsoft.com/en-us/windows/wsl/install) and make it your default WSL distribution. In Ubuntu, install Python 3.10+ with its `venv` package if they are missing. Install and sign in to the official Claude Code, Codex, or Antigravity clients you want to use **inside that distribution**.
 2. Open **AI Desk Display → Connect live data** in the Start menu. Enter the account email for each Claude or Codex reader you want enabled. Skip any you do not use. The email identifies the existing CLI login. A password or API key is unnecessary.
 3. Leave the console open and switch the app to **Live data**. The console starts the local monitor and the readers you selected. Close it to stop them. An already-running monitor from a current checkout also works.
 
-If you use Antigravity, you can opt into its local Gemini status-line hook during setup. Run an Antigravity session in WSL to produce a reading. If you already use a custom status line, the setup preserves it. A [manual status-line hook](../scripts/install_gemini_statusline.py) is available in a source checkout if you choose to replace your custom hook.
+With Antigravity CLI **1.5.22 or a newer 1.x version**, opt in to read Gemini quota during setup. The console uses Antigravity's read-only usage command every two minutes and updates the app while the console stays open. There is also a [manual status-line hook](../scripts/install_gemini_statusline.py) for source installs that use the local status line.
 
 Live readings depend on what your clients and plans report. The app shows a dash for a missing or expired value. It uses seven segments for the weekly quota and five segments for a five-hour quota when available. A positive Codex credit balance takes over once the weekly quota is exhausted.
 

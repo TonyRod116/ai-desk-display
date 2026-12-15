@@ -9,10 +9,11 @@ import os
 import time
 from pathlib import Path
 
-from token_tv.local_usage import OFFICIAL_FRESH_SECONDS, atomic_json, clean_windows, origin_id, read_record
+from token_tv.local_usage import OFFICIAL_FRESH_SECONDS, OFFICIAL_MAX_AGE_SECONDS, atomic_json, clean_windows, origin_id, read_record
 from token_tv.usage import timestamp, window
 
 GEMINI_DEFAULT_CACHE = Path('~/.config/token-tv/offline/gemini-official.json')
+GEMINI_USAGE_CACHE = GEMINI_DEFAULT_CACHE.with_name('gemini-cli-usage.json')
 GEMINI_DEFAULT_HOME = '~/.gemini/antigravity-cli'
 GEMINI_SOURCE = 'gemini_agy_statusline'
 GEMINI_FRESH_SECONDS = OFFICIAL_FRESH_SECONDS
@@ -101,8 +102,9 @@ def parse_agy_quota(data, now=None):
     return windows
 
 
-def capture_gemini(data, path=GEMINI_DEFAULT_CACHE, now=None, source_home=GEMINI_DEFAULT_HOME):
-    """Save sanitized Antigravity Gemini quota fields locally; preserve live windows against stale idle sessions."""
+def capture_gemini(data, path=GEMINI_DEFAULT_CACHE, now=None, source_home=GEMINI_DEFAULT_HOME,
+                   *, preserve_missing=True):
+    """Save sanitized quota fields locally. Partial status-line reports can preserve a live window."""
     now = int(time.time() if now is None else now)
     windows = parse_agy_quota(data, now)
     if not windows:
@@ -115,7 +117,8 @@ def capture_gemini(data, path=GEMINI_DEFAULT_CACHE, now=None, source_home=GEMINI
         fcntl.flock(lock, fcntl.LOCK_EX)
         previous = read_record(path)
         merged = {item['label']: item for item in windows}
-        if isinstance(previous, dict) and previous.get('origin') == origin and previous.get('source') == GEMINI_SOURCE:
+        if (preserve_missing and isinstance(previous, dict)
+                and previous.get('origin') == origin and previous.get('source') == GEMINI_SOURCE):
             for item in clean_windows(previous.get('windows')):
                 label = item.get('label')
                 if label in ('WEEK', '5H') and label not in merged and item.get('resets_at') and item['resets_at'] > now:
@@ -135,6 +138,27 @@ def capture_gemini(data, path=GEMINI_DEFAULT_CACHE, now=None, source_home=GEMINI
     return True
 
 
+def capture_agy_usage(data, path=GEMINI_USAGE_CACHE, now=None, source_home=GEMINI_DEFAULT_HOME):
+    """Import the two named Gemini buckets from the official read-only usage command."""
+    command = data.get('command') if isinstance(data, dict) else None
+    details = command.get('data') if isinstance(command, dict) and command.get('name') == 'usage' else None
+    groups = details.get('groups') if isinstance(details, dict) else None
+    if not isinstance(groups, list):
+        return False
+    quota = {}
+    for group in groups:
+        buckets = group.get('buckets') if isinstance(group, dict) else None
+        if not isinstance(buckets, list):
+            continue
+        for bucket in buckets:
+            bucket_id = bucket.get('id') if isinstance(bucket, dict) else None
+            if bucket_id in ('gemini-weekly', 'gemini-5h'):
+                if bucket_id in quota:
+                    return False
+                quota[bucket_id] = bucket
+    return capture_gemini({'quota': quota}, path, now, source_home, preserve_missing=False)
+
+
 def read_gemini_record(cache_path=GEMINI_DEFAULT_CACHE, source_home=GEMINI_DEFAULT_HOME):
     """Read the local sanitized Gemini record when its origin matches the configured agy home."""
     record = read_record(Path(cache_path).expanduser())
@@ -143,6 +167,16 @@ def read_gemini_record(cache_path=GEMINI_DEFAULT_CACHE, source_home=GEMINI_DEFAU
     if source_home is not None and record.get('origin') != origin_id(source_home):
         return None
     return record
+
+
+def read_live_gemini_record(now=None):
+    now = time.time() if now is None else now
+    official = read_gemini_record(GEMINI_USAGE_CACHE)
+    if official is not None:
+        fetched = timestamp(official.get('fetched_at'))
+        if fetched is not None and -60 <= now - fetched <= OFFICIAL_MAX_AGE_SECONDS:
+            return official
+    return read_gemini_record()
 
 
 def gemini_tablet_provider(record, now=None):

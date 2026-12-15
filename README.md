@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/TonyRod116/ai-desk-display/releases/download/v0.2.0/AI-Desk-Display-Setup-x64.exe"><strong>Download for Windows</strong></a> ·
+  <a href="https://github.com/TonyRod116/ai-desk-display/releases/latest/download/AI-Desk-Display-Setup-x64.exe"><strong>Download for Windows</strong></a> ·
   <a href="#try-it-in-60-seconds">Try it in a browser</a> ·
   <a href="#put-it-on-your-desk">Install it for free</a> ·
   <a href="#one-old-tablet-zero-wasted-space">Tablet scenes</a> ·
@@ -31,16 +31,25 @@
 
 ## A little world on your Windows desktop
 
-**[Download AI Desk Display for Windows](https://github.com/TonyRod116/ai-desk-display/releases/download/v0.2.0/AI-Desk-Display-Setup-x64.exe)** and open it from the Start menu. The installer is free and opens straight into animated scenes with clearly labeled sample data. Your tablet can stay in the drawer.
+**[Download AI Desk Display for Windows](https://github.com/TonyRod116/ai-desk-display/releases/latest/download/AI-Desk-Display-Setup-x64.exe)** and open it from the Start menu. It’s free, and sample data is ready as soon as it opens. Your tablet can stay in the drawer.
 
-Drag it into a corner, resize it, and hit the pin to keep it over your other apps. Pick an animated background and track the **weekly quota in 7 segments** and the **five-hour quota in 5**, where available. The tiny diver has yet to offer useful token budgeting advice.
+- **Animated view** gives you a little world you can resize and pin. The weekly and available five-hour bars show the amount left and the countdown underneath. The tiny diver has yet to offer useful token budgeting advice.
+- **Mini** tucks three compact meters into a corner. Hover over Codex, Claude, or Gemini to see when each available quota resets.
+- **Micro** moves the meters next to the Windows clock. The gray fill shows weekly quota left, the vertical line shows time until the weekly reset, and hovering gives you the numbers. Micro gets out of the way when a fullscreen game covers that monitor.
+
+Open the app again from Start to bring back the animated view.
+
+<p align="center">
+  <img src="docs/images/windows-mini.png" width="348" alt="Windows Mini panel with three segmented AI quota meters and clearly labeled sample data"><br>
+  <sub>Mini, for those days when your desktop has more tabs than pixels.</sub>
+</p>
 
 <p align="center">
   <a href="docs/images/windows-desktop.gif"><img src="docs/images/windows-desktop.gif" width="390" alt="Four animated Windows scenes from dawn to night, with segmented Claude, Codex and Gemini quota bars"></a><br>
   <sub>Isometric City at dawn · Blue Lightning by day · Tidal Rush at sunset · Deep Blue at night. Sample readings.</sub>
 </p>
 
-For your own quotas, use **Connect live data** from the Start menu, then switch the app from **Sample data** to **Live data**. Live readings use the official clients in Ubuntu/WSL. [Windows setup and troubleshooting](docs/windows-desktop.md).
+For your own quotas, use **Connect live data** from the Start menu, then switch from **Sample data** to **Live data**. Live readings come from the official clients in Ubuntu/WSL. Opt in to Gemini during setup and its readings refresh every two minutes while the console is open. [Windows setup and troubleshooting](docs/windows-desktop.md).
 
 ---
 
@@ -163,7 +172,7 @@ AI Desk Display is **completely free** — no paywalls, no accounts to create. L
 
 ### Privacy & local network
 
-Everything runs on **your own machine and local Wi-Fi**. The readers only talk to the official Claude/Codex endpoints, and optional outside weather uses Open-Meteo (with your location rounded and off by default). Use a trusted home network. Details in the [offline guide](docs/tablet-offline.md) and [network troubleshooting](docs/setup.md#troubleshooting).
+Everything runs on **your own machine and local Wi-Fi**. Quota readers use the official Claude, Codex, and Antigravity clients. Optional outside weather uses Open-Meteo with a rounded location and is off by default. Use a trusted home network. Details in the [offline guide](docs/tablet-offline.md) and [network troubleshooting](docs/setup.md#troubleshooting).
 
 ---
 

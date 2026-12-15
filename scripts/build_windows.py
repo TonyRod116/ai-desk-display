@@ -97,7 +97,7 @@ def monitor_bundle(target):
         if path.suffix == '.py' or name.startswith('token_tv/web/'):
             copy(ROOT / path, target / path)
     for name in ('claude_usage_collector.py', 'codex_reset_collector.py',
-                 'install_gemini_statusline.py', 'gemini_statusline_capture.py'):
+                 'install_gemini_statusline.py', 'gemini_statusline_capture.py', 'gemini_usage_refresh.py'):
         copy(ROOT / 'scripts' / name, target / 'scripts' / name)
     for name in ('start.sh', 'run_monitor.py'):
         copy(ROOT / 'desktop' / name, target / name)
@@ -105,20 +105,24 @@ def monitor_bundle(target):
 
 
 def compile_viewer(target, icon, framework):
-    assemblies = ('System.Xaml', 'System.Drawing', 'System.Net.Http', 'System.Web.Extensions',
-                  'WPF/WindowsBase', 'WPF/PresentationCore', 'WPF/PresentationFramework')
+    assemblies = ('System.Xaml', 'System.Drawing', 'System.Net.Http', 'System.Web.Extensions', 'System.Windows.Forms',
+                  'WPF/WindowsBase', 'WPF/PresentationCore', 'WPF/PresentationFramework',
+                  'WPF/UIAutomationClient', 'WPF/UIAutomationTypes')
     args = [str(framework / 'csc.exe'), '/nologo', '/optimize+', '/target:winexe', '/platform:x64',
             '/out:' + windows_path(target / 'AI Desk Display.exe'), '/win32icon:' + windows_path(icon),
-            '/resource:' + windows_path(ROOT / 'desktop/WindowsDisplay.xaml') + ',AiDeskDisplay.Layout']
+            '/resource:' + windows_path(ROOT / 'desktop/WindowsDisplay.xaml') + ',AiDeskDisplay.Layout',
+            '/resource:' + windows_path(ROOT / 'desktop/MiniQuota.xaml') + ',AiDeskDisplay.MiniLayout']
     args.extend('/reference:' + windows_path(framework / (name + '.dll')) for name in assemblies)
     args.extend('/reference:' + windows_path(target / Path(name).name) for name in SDK_FILES[:2])
-    subprocess.run([*args, windows_path(ROOT / 'desktop/WindowsDisplay.cs')], cwd=ROOT, check=True, timeout=90)
+    sources = ('WindowsDisplay.cs', 'QuotaReadings.cs', 'TaskbarQuotas.cs', 'TaskbarOverlay.cs')
+    args.extend(windows_path(ROOT / 'desktop' / name) for name in sources)
+    subprocess.run(args, cwd=ROOT, check=True, timeout=90)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out', type=Path, default=ROOT / 'build/windows')
-    parser.add_argument('--version', default='0.2.0')
+    parser.add_argument('--version', default='0.3.0')
     parser.add_argument('--sdk', type=Path, default=ROOT / 'build' / f'webview2-{SDK}.nupkg')
     parser.add_argument('--makensis', default='makensis')
     parser.add_argument('--framework', type=Path, default=Path('/mnt/c/Windows/Microsoft.NET/Framework64/v4.0.30319'))
