@@ -495,8 +495,9 @@
         const pose = s.cloudPoses.poses[cloud.style], nominal = rung(cloud.nominal, s.cloudPoses.widths);
         const f = s.frame(pose.frames[s.cloudPoses.widths.indexOf(nominal)]);
         const wanted = cloud.lane === 0, pair = pose.flips.find(([flipX, flipY]) => flipX === wanted && !flipY) || pose.flips[0];
+        const flipY = !pair[1]; // Atlas cloud sprites have flat base on top; invert vertically so flat base is at bottom and puffy domes face up.
         g.translate(Math.round(cloud.x), Math.round(cloud.y));
-        if (pair[0] || pair[1]) g.scale(pair[0] ? -1 : 1, pair[1] ? -1 : 1);
+        if (pair[0] || flipY) g.scale(pair[0] ? -1 : 1, flipY ? -1 : 1);
         g.drawImage(s.atlas, f.x, f.y, f.w, f.h, -w / 2, -h / 2, w, h);
       } else if (s.cloudArt) g.drawImage(s.cloudArt, cloud.style * 32, 0, 32, 16, x, y, w, h);
       else { g.fillStyle = '#f3fbff'; g.fillRect(x, y, w, h); }

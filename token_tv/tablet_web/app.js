@@ -913,6 +913,7 @@
     const now = performance.now();
     if (now < pictureIgnoreClickUntil || (pictureSwipeAt && now - pictureSwipeAt < 500)) { event.preventDefault(); event.stopPropagation(); return; }
     if (!pictureMode || sceneDialog.open || event.detail === 0) return;
+    if (selectedScene === 'game-boy' && !intro.contains(event.target)) return;
     if (picturePendingTap && now - picturePendingTap.at <= pictureDoubleDelay &&
         Math.hypot(event.clientX - picturePendingTap.x, event.clientY - picturePendingTap.y) <= pictureDoubleDistance) {
       clearPictureTap(); event.preventDefault(); event.stopPropagation(); showScenes(); return;

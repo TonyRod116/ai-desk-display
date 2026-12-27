@@ -84,13 +84,14 @@ def build_occluders(phases):
     m_cnt = Image.new('L', VIEW, 0)
     dc = ImageDraw.Draw(m_cnt)
     # Upper burgundy/cream noren curtain top/hem so chef stands cleanly INSIDE the shop beneath the curtain!
-    dc.rectangle([44, 158, 124, 193], fill=255)
-    # Copper cauldron silhouette (x=42..64, y=206..232)
-    dc.rectangle([38, 210, 66, 232], fill=255)
-    # Bamboo steamer stack (x=78..108, y=205..232)
-    dc.rectangle([78, 206, 108, 232], fill=255)
-    # Wooden counter top & front lip (x=20..126, y=224..252)
-    dc.polygon([(20, 228), (126, 220), (126, 252), (20, 252)], fill=255)
+    dc.rectangle([44, 158, 124, 192], fill=255)
+    # Copper cauldron silhouette (tight to actual pot rim x=40..62, y=215..232 so chef's right shoulder stays visible!)
+    dc.rectangle([40, 215, 62, 232], fill=255)
+    # Bamboo steamer stack (tight to actual round steamer x=81..91 y=214..232 and tall stack x=92..108 y=206..232!)
+    dc.rectangle([81, 214, 91, 232], fill=255)
+    dc.rectangle([92, 206, 108, 232], fill=255)
+    # Wooden counter top & front lip (x=20..126, y=222..252)
+    dc.polygon([(20, 226), (126, 220), (126, 252), (20, 252)], fill=255)
 
     # Hanging overhead chochin lanterns across the alley (pedestrians walk cleanly behind!)
     m_lan = Image.new('L', VIEW, 0)
@@ -110,63 +111,111 @@ def build_occluders(phases):
 
 
 def make_chef_sprite(pose=0):
-    """True-scale 28x42 Ramen Master standing behind counter (matches 92px vending machine & 63px bike!)."""
-    im = Image.new('RGBA', (28, 42), (0, 0, 0, 0))
-    d = ImageDraw.Draw(im)
+    """Studio 16-bit 28x42 Ramen Master standing naturally behind counter (tapered shoulders, crossed happi collar, calm ladle motion)."""
+    # Hand-crafted pixel-by-pixel sprites (24x34 centered inside 28x42) so shoulders taper naturally
+    # and hands animate smoothly without any boxy chest or strobing artifacts!
+    # Palette legend: k=outline, m/M=hair/brows, w/t=hachimaki/undershirt, h/d=skin, a=warm rim,
+    #                 n/B/b=indigo happi coat, o/Y=wooden ladle/bamboo basket, y=warm steam/broth gleam.
+    base_head = [
+        '........kkkkkk..........',
+        '......kkmMMMMmkk........',
+        '.....kmMMmmmmMMmk.......',
+        '.....kttttwwwwwwk.......',
+        '.....kwwwwwwwwwwkw......',
+        '.....khhhhhhhhddk.......',
+        '.....kahkhhhkhddk.......',
+        '.....kahhhhhhhddk.......',
+        '.....kahhddddhddk.......',
+        '......khhhhhhddk........',
+        '.......kkddddkk.........',
+        '........kddddk..........',
+    ]
+    nod_head = [
+        '........................',
+        '........kkkkkk..........',
+        '......kkmMMMMmkk........',
+        '.....kmMMmmmmMMmk.......',
+        '.....kttttwwwwwwk.......',
+        '.....kwwwwwwwwwwk.......',
+        '.....khhhhhhhhddkw......',
+        '.....kahkhhhkhddk.......',
+        '.....kahhhhhhhddk.......',
+        '.....kahhddddhddk.......',
+        '......khhhhhhddk........',
+        '.......kkddddkk.........',
+    ]
 
-    # Broad warm-lit indigo happi coat torso (waist clipped cleanly behind occ_counter!)
-    d.rounded_rectangle([5, 19, 22, 40], radius=4, fill=PAL['n'])
-    d.rounded_rectangle([6, 19, 17, 39], radius=3, fill=PAL['B'])
-    # Warm golden cauldron firelight rim along left shoulder & chest!
-    d.rectangle([5, 20, 8, 35], fill=PAL['a'])
-    d.rectangle([6, 20, 7, 33], fill=PAL['w'])
-    # White V-neck undershirt & happi collar lapel
-    d.polygon([(11, 19), (17, 19), (14, 27)], fill=PAL['w'])
-    d.line([(10, 19), (14, 28)], fill=PAL['b'], width=2)
-    d.line([(18, 19), (14, 28)], fill=PAL['b'], width=2)
-    # Apron waist band
-    d.rectangle([6, 34, 21, 37], fill=PAL['w'])
-
-    # Arms & cooking choreography!
     if pose == 0:
-        # Stirring rich tonkotsu broth with ladle
-        d.rounded_rectangle([2, 21, 7, 32], radius=2, fill=PAL['B'])
-        d.ellipse([2, 30, 6, 34], fill=PAL['h'])
-        d.rounded_rectangle([20, 21, 25, 31], radius=2, fill=PAL['n'])
-        d.ellipse([20, 29, 24, 33], fill=PAL['d'])
+        # Calm stance: holding wooden broth ladle gently over the copper cauldron on his right (viewer left)
+        rows = base_head + [
+            '......kkbBwwBbnkk.......',
+            '....kkabBBwwBBbnnkk.....',
+            '...kabbBBBbwBBBnnnnk....',
+            '...kbbBBBBbbBBBnnnnk....',
+            '..kbbBBBBBnbBBBBnnnnk...',
+            '..kbbBBBBBnbBBBBnnnnk...',
+            '..kbBBBBBBnbBBBBnnnnk...',
+            '..koBBBBBBnbBBBBnnnnk...',
+            '.koYhhBBBBnbBBBBnnnhk...',
+            '.kYhhhBBBBnbBBBBnnnhk...',
+            '.kYkhkBBBBnbBBBBnnndkk..',
+            '..kk.kBBBBnbBBBBnnnkk...',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kwwwwwwwwwwwwwk....',
+            '.....knnnnnnnnnnnnnk....',
+            '......kkkkkkkkkkkkk.....',
+        ]
     elif pose == 1:
-        # Dramatic golden noodle toss with strainer lifted high!
-        d.rounded_rectangle([2, 21, 7, 31], radius=2, fill=PAL['B'])
-        d.ellipse([2, 29, 6, 33], fill=PAL['h'])
-        d.line([(21, 22), (24, 13)], fill=PAL['B'], width=4)
-        d.ellipse([22, 10, 26, 14], fill=PAL['h'])
-        # Steaming golden ramen noodles lifted up!
-        d.line([(23, 5), (25, 11)], fill=PAL['y'], width=2)
-        d.line([(25, 6), (26, 12)], fill=PAL['t'], width=1)
-        d.rectangle([22, 10, 26, 12], fill=PAL['Y'])
+        # Gentle stir & warm nod: smooth 1px ladle stir + head bob, left arm steady (zero flicker!)
+        rows = nod_head + [
+            '......kkbBwwBbnkk.......',
+            '....kkabBBwwBBbnnkk.....',
+            '...kabbBBBbwBBBnnnnk....',
+            '...kbbBBBBbbBBBnnnnk....',
+            '..kbbBBBBBnbBBBBnnnnk...',
+            '..kbbBBBBBnbBBBBnnnnk...',
+            '..koBBBBBBnbBBBBnnnnk...',
+            '.koYBBBBBBnbBBBBnnnnk...',
+            '.kYhhhBBBBnbBBBBnnnhk...',
+            '.kYhhhBBBBnbBBBBnnnhk...',
+            '..kkhkBBBBnbBBBBnnndkk..',
+            '.....kBBBBnbBBBBnnnkk...',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kwwwwwwwwwwwwwk....',
+            '.....knnnnnnnnnnnnnk....',
+            '......kkkkkkkkkkkkk.....',
+        ]
     else:
-        # Two-handed welcoming bowl slide!
-        d.rounded_rectangle([1, 22, 7, 30], radius=2, fill=PAL['B'])
-        d.ellipse([1, 28, 6, 32], fill=PAL['h'])
-        d.rounded_rectangle([20, 22, 26, 30], radius=2, fill=PAL['B'])
-        d.ellipse([21, 28, 25, 32], fill=PAL['h'])
+        # Warm broth-ladle stir flourish (held steadily during wok burst — wooden ladle clearly raised over cauldron!)
+        rows = base_head + [
+            '..kk..kkbBwwBbnkk.......',
+            '.koYkkabBBwwBBbnnkk.....',
+            '.kYhhbbBBBbwBBBnnnnk....',
+            '..khhbBBBBbbBBBnnnnk....',
+            '..kbbBBBBBnbBBBBnnnnk...',
+            '...kBBBBBBnbBBBBnnnnk...',
+            '...kBBBBBBnbBBBBnnnnk...',
+            '...kBBBBBBnbBBBBnnnnk...',
+            '...kBBBBBBnbBBBBnnnhk...',
+            '....kBBBBBnbBBBBnnnhk...',
+            '....kBBBBBnbBBBBnnndkk..',
+            '.....kBBBBnbBBBBnnnkk...',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kBBBBnbBBBBnnnk....',
+            '.....kwwwwwwwwwwwwwk....',
+            '.....knnnnnnnnnnnnnk....',
+            '......kkkkkkkkkkkkk.....',
+        ]
 
-    # Neck & Expressive 11x12 Head with white hachimaki headband!
-    d.rectangle([12, 16, 16, 20], fill=PAL['d'])
-    d.ellipse([9, 5, 19, 17], fill=PAL['d'])
-    d.ellipse([9, 5, 18, 16], fill=PAL['h'])
-    # Warm golden rim on left cheek
-    d.line([(9, 9), (9, 14)], fill=PAL['a'], width=1)
-    # Dark hair top + crisp twisted white hachimaki headband!
-    d.pieslice([9, 4, 19, 12], 180, 360, fill=PAL['m'])
-    d.rectangle([9, 7, 19, 9], fill=PAL['w'])
-    d.line([(9, 7), (15, 7)], fill=PAL['t'], width=1)
-    # Eyes, eyebrows & warm smile
-    d.point((12, 11), fill=PAL['k'])
-    d.point((16, 11), fill=PAL['k'])
-    d.line([(13, 14), (15, 14)], fill=PAL['m'], width=1)
-
-    return add_outline(im, PAL['k'])
+    sprite = kit.make_pixel_sprite(rows, PAL)
+    im = Image.new('RGBA', (28, 42), (0, 0, 0, 0))
+    im.alpha_composite(sprite, ((28 - sprite.width) // 2, 42 - sprite.height))
+    return im
 
 
 def make_customer_sprite(slurp=False):

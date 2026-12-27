@@ -43,6 +43,7 @@ PAL = {
     'M': (92, 54, 32, 255),
     'd': (58, 70, 92, 255),      # dark steel / skis
     'y': (255, 232, 134, 255),   # bright gold / moon
+    'f': (236, 188, 148, 255),   # warm face skin
 }
 
 
@@ -92,107 +93,87 @@ def build_sprites():
     sprites['gondola_day'] = make_gondola('c', 's')
     sprites['gondola_night'] = make_gondola('y', 'g')
 
-    # 2. TRUE-SCALE Slender Carving Skiers & Snowboarder (8x12 — graceful proportions matching pine trees & chalets!)
+    # 2. TRUE-SCALE Slender Carving Skiers & Snowboarder (6x8 — truthfully proportional to 9-11px mid-slope chalet floors!)
     sprites['skier_r'] = kit.make_pixel_sprite([
-        '...kkk..',
-        '..kwwwk.',
-        '..kwgwk.',
-        '..krrrk.',
-        '.krRrrrk',
-        '..krrrk.',
-        '..kdddk.',
-        '..kdkdk.',
-        '.kdk.kdk',
-        'kddddddk',
-        '.kkkkkkk',
+        '..kk..',
+        '.kcfk.',
+        '.krrk.',
+        'krRrrk',
+        '.kddk.',
+        '.k.kk.',
+        'kddddk',
+        '.kkkk.',
     ], PAL)
     sprites['skier_l'] = kit.make_pixel_sprite([
-        '..kkk...',
-        '.kwwwk..',
-        '.kgwwk..',
-        '.kbbbk..',
-        'kbbbBbk.',
-        '.kbbbk..',
-        '.kdddk..',
-        '.kdkdk..',
-        'kdk.kdk.',
-        'kddddddk',
-        'kkkkkkk.',
+        '..kk..',
+        '.kfck.',
+        '.kbbk.',
+        'kbbBbk',
+        '.kddk.',
+        '.kk.k.',
+        'kddddk',
+        '.kkkk.',
     ], PAL)
     sprites['skier_jump'] = kit.make_pixel_sprite([
-        'k.kkk.k.',
-        '.kwwwk..',
-        '..kgwk..',
-        '.kaaaak.',
-        'kddaddkk',
-        'kdk..kdk',
-        'kk....kk',
+        '..kk..',
+        '.kcfk.',
+        'kaaaak',
+        'kddadk',
+        '.k..k.',
     ], PAL)
     sprites['skier_tumble'] = kit.make_pixel_sprite([
-        '..k..k..',
-        '.kwkkwk.',
-        'krrwwrrk',
-        '.kddddk.',
-        'kww..wwk',
+        '.k..k.',
+        'krffrk',
+        '.kddk.',
+        'kw..wk',
     ], PAL)
     sprites['boarder_0'] = kit.make_pixel_sprite([
-        '...kkk..',
-        '..kwwwk.',
-        '..kceck.',
-        '.keeeeek',
-        '..keeek.',
-        '..kdddk.',
-        '..kdkdk.',
-        '.kdk.kdk',
-        'krrddrrk',
-        '.kkkkkkk',
+        '..kk..',
+        '.kcfk.',
+        '.keek.',
+        'keeeek',
+        '.kddk.',
+        '.k..k.',
+        'krddrk',
+        '.kkkk.',
     ], PAL)
 
-    # 3. TRUE-SCALE Slender Lantern Hiker (9x15 — accurately matches 16px foreground chalet door!)
+    # 3. TRUE-SCALE Slender Lantern Hiker (6x9 — ~75% of the 12px chalet floor & fits naturally through the 10px chalet door!)
     def make_hiker(stride):
-        legs = ['..kdkdk..', '..kdkdk..', '.kdk.kdk.', '.kk...kk.'] if stride in (0, 2) else ['...kdk...', '...kdk...', '..kdkdk..', '..kk.kk..']
-        lan = ['..kbbak.y', '.kbbBakgy', '..kbbak.y'] if stride % 2 == 0 else ['..kbbak.g', '.kbbBakyg', '..kbbak.g']
+        legs = ['.kdkk.', 'kdk.kk'] if stride in (0, 2) else ['..kdk.', '.kdkk.']
+        lan = 'kbBky' if stride % 2 == 0 else 'kbBkg'
         return kit.make_pixel_sprite([
-            '..kkkk...',
-            '.krrrrk..',
-            '.kwwwwk..',
-            '..kwwk...',
-            '.kkbbkk..',
-            lan[0],
-            lan[1],
-            lan[2],
-            '..kbbbk..',
-            '..kdddk..',
+            '.kkkk.',
+            '.krrk.',
+            '.kffk.',
+            'kkbbkk',
+            '.' + lan,
+            '.kbbk.',
+            '.kddk.',
             *legs,
         ], PAL)
 
     for f in range(4):
         sprites[f'hiker_{f}'] = make_hiker(f)
 
-    # 4. TRUE-SCALE St. Bernard Rescue Dog (10x6 — realistically ~40% of the 15px hiker's height!)
+    # 4. TRUE-SCALE St. Bernard Rescue Dog (7x4 — realistically ~44% of the 9px hiker's height!)
     sprites['dog_0'] = kit.make_pixel_sprite([
-        '......kkk.',
-        'k....kmwmk',
-        '.k.kkmgmmk',
-        '..kmwwwwmk',
-        '..kwk..kwk',
-        '..kk....kk',
+        '....kk.',
+        'k.kmmmk',
+        '.kmwwmk',
+        '.kw..wk',
     ], PAL)
     sprites['dog_1'] = kit.make_pixel_sprite([
-        '......kkk.',
-        '.k...kmwmk',
-        '..kkmggmmk',
-        '..kmwwwwmk',
-        '...kwkkwk.',
-        '...kk..kk.',
+        '....kk.',
+        '.kkmmmk',
+        '.kmwwmk',
+        '..kwwk.',
     ], PAL)
     sprites['dog_2'] = kit.make_pixel_sprite([
-        '.....kkk..',
-        'k...kmwmk.',
-        '.k.kmmgmmk',
-        '..kmwwwwk.',
-        '.kwk...kwk',
-        '.kk.....kk',
+        '...kk..',
+        'k.kmmmk',
+        '.kmwwk.',
+        'kw...wk',
     ], PAL)
 
     # 5. Tracked Alpine Snow Groomer (16x9)

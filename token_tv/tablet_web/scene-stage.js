@@ -1105,18 +1105,10 @@
         return { pcHeat: 0, minQuota: null, panic: false, low: { codex: false, claude: false, gemini: false }, empty: { codex: false, claude: false, gemini: false }, celebrate: 0, celebrateTimer: 0 };
       },
       applyParallax() {
-        const doc = container && container.ownerDocument;
-        const desktop = !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('desktop-view'));
-        if (this.pointer.active && nowMs() - this.pointer.at > 2400) this.pointer.active = false;
-        const tx = desktop && this.motion && this.pointer.active ? clamp(-this.pointer.nx * 3.6, -4, 4) : 0;
-        const ty = desktop && this.motion && this.pointer.active ? clamp(-this.pointer.ny * 3.0, -3.5, 3.5) : 0;
-        this.parallax.x += (tx - this.parallax.x) * 0.14;
-        this.parallax.y += (ty - this.parallax.y) * 0.14;
-        if (desktop && this.motion && (Math.abs(this.parallax.x) > 0.04 || Math.abs(this.parallax.y) > 0.04)) {
-          root.style.transform = `scale(1.024) translate3d(${this.parallax.x.toFixed(2)}px, ${this.parallax.y.toFixed(2)}px, 0)`;
-        } else if (root.style.transform) {
-          root.style.transform = '';
-        }
+        // Keep the full scene rock-steady: no hover zoom/pan or whole-scene movement.
+        this.parallax.x = 0;
+        this.parallax.y = 0;
+        if (root.style.transform) root.style.transform = '';
       },
       running() { return !this.paused && !this.hidden && !this.destroyed; },
       low() { return LEVELS[this.level].low; },

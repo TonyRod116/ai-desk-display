@@ -140,6 +140,9 @@ class TrainJourneyTests(unittest.TestCase):
         journey = express.TrainJourney(self.cabin, self.landscape, 'day', plants)
         self.assertIsNone(ImageChops.difference(journey.frame(0), journey.frame(1)).getbbox())
         self.assertIsNotNone(ImageChops.difference(journey.frame(0), journey.frame(.1)).getbbox())
+        # Headroom above tallest scaled foliage ensures treetops are never clipped flat along y = 0.
+        top_row_alpha = journey.near.getchannel('A').crop((0, 0, journey.near.width, 1))
+        self.assertIsNone(top_row_alpha.getbbox())
 
     def test_previews_do_not_publish_or_write_a_manifest(self):
         with tempfile.TemporaryDirectory() as temp:

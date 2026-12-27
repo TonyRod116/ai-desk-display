@@ -125,20 +125,31 @@ def varied_foreground(image, height):
     """Eight times the old repeat length, keeping the original scroll speed."""
     width = max(SIZE[0], round(image.width * height / image.height))
     source = image.convert('RGBA').resize((width, height), Image.Resampling.LANCZOS)
-    tile = Image.new('RGBA', (width * 16, height))
+    max_scale = 1.18
+    canvas_h = math.ceil(height * max_scale) + 8
+    tile = Image.new('RGBA', (width * 16, canvas_h))
     rng = random.Random(9721)
     # Overlapping transparent plants avoid hard joins and offer varied scale,
-    # spacing and lighting. Wrapped copies make the full strip seamless.
+    # spacing and lighting. Extra canvas headroom ensures tall tree crowns are
+    # never clipped flat along y = 0.
     for index in range(16):
-        scale = rng.uniform(.76, 1.26)
+        scale = rng.uniform(.58, max_scale)
         plant = source.resize((round(width * scale), round(height * scale)), Image.Resampling.LANCZOS)
         if rng.randrange(2):
             plant = ImageOps.mirror(plant)
         alpha = plant.getchannel('A')
+        # Softly feather side edges so overlapping clumps never leave vertical seam edges
+        edge = max(4, min(20, plant.width // 24))
+        side_mask = Image.new('L', (plant.width, 1), 255)
+        for ex in range(edge):
+            v = round(255 * (ex + 1) / (edge + 1))
+            side_mask.putpixel((ex, 0), v)
+            side_mask.putpixel((plant.width - 1 - ex, 0), v)
+        alpha = ImageChops.multiply(alpha, side_mask.resize(plant.size))
         plant = ImageEnhance.Brightness(plant.convert('RGB')).enhance(rng.uniform(.82, 1.12)).convert('RGBA')
         plant.putalpha(alpha)
-        x = round(index * width + rng.uniform(-.18, .18) * width)
-        y = height - plant.height
+        x = round(index * width + rng.uniform(-.22, .22) * width)
+        y = canvas_h - plant.height
         for shift in (-tile.width, 0, tile.width):
             tile.alpha_composite(plant, (x + shift, y))
     return trackside_blur(tile)
@@ -343,8 +354,9 @@ class TrainJourney:
         # and fast trackside plants. Blending happens offline in the film.
         source_rgb = landscape.convert('RGB')
         near = key_foreground(foreground, part) if foreground is not None else source_rgb.crop((0, int(source_rgb.height * .68), source_rgb.width, source_rgb.height))
-        self.near_height = max(1, round(self.height * (.40 if foreground is not None else .35)))
-        self.near = varied_foreground(near, self.near_height) if foreground is not None else trackside_blur(looping_panorama(near, self.near_height))
+        base_near_h = max(1, round(self.height * (.34 if foreground is not None else .35)))
+        self.near = varied_foreground(near, base_near_h) if foreground is not None else trackside_blur(looping_panorama(near, base_near_h))
+        self.near_height = self.near.height
         self.keyed = foreground is not None
         fade = Image.new('L', (SIZE[0], self.near_height))
         draw = ImageDraw.Draw(fade)

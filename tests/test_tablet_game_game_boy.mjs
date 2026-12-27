@@ -686,3 +686,15 @@ test('the Game Boy replaces each exhausted week with its supplied credit balance
   assert.equal(gb.hudModel({providers:{codex:{...codex,weekly:week(0,-1)}}},NOW,0).codex.text,'--');
   assert.equal(gb.hudModel({providers:{codex}},NOW,46000).codex.text,'--','old data never displays a balance');
 });
+
+test('pressing button A or Select cycles through the 3 mini-game cartridges', () => {
+  const {scene, api} = makeScene({readings: KNOWN()});
+  const L = gb.LAYOUT;
+  assert.equal(scene.s.cartMode || 0, 0);
+  scene.poke(api, L.a.cx, L.a.cy);
+  assert.equal(scene.s.cartMode, 1);
+  scene.poke(api, L.a.cx, L.a.cy);
+  assert.equal(scene.s.cartMode, 2);
+  scene.poke(api, L.select.x + 4, L.select.y + 2);
+  assert.equal(scene.s.cartMode, 0);
+});

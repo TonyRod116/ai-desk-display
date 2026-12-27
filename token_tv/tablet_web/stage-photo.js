@@ -365,13 +365,10 @@
           }
         }
 
-        /** The slow camera drift as a transform of the baked picture (canvas uv): zoom about the scene's focus point and a few pixels of pan. */
-        function pictureDrift(f, pic, s) {
-          const d = kit.math.driftState(f.time, DRIFT, kit.math.driftDirection(f.info.name));
-          return { zoom: d.zoom, pan: [d.pan[0] * DRIFT.panPx * s, -d.pan[1] * DRIFT.panPx * s],
-            cx: clamp01((pic.x + f.info.focus[0] * pic.w) * s / f.width), cy: clamp01(1 - (pic.y + f.info.focus[1] * pic.h) * s / f.height) };
+        /** Keep the camera completely static at rest (no automatic whole-scene zoom or pan drift). */
+        function pictureDrift() {
+          return { zoom: 1, pan: [0, 0], cx: 0.5, cy: 0.5 };
         }
-        const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
         return {
           setSource(src) {
@@ -391,7 +388,7 @@
             const off = (f.tuning && f.tuning.off) || [];
             const on = (name) => off.indexOf(name) < 0;
             const seconds = f.motion ? f.time : 0;
-            const drifting = heavy && f.motion && f.isStill && P.drift > 0 && on('drift');
+            const drifting = false; // Never zoom or pan the whole scene automatically
             const pic = pictureAt(f.layout, info, f.mediaW, f.mediaH, seconds, drifting, kit.math);
             kit.toCanvas(gl, f);
             drawMain(f, pic, P, true);

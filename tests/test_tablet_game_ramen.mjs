@@ -73,9 +73,9 @@ test('all phases, weather, quotas, and multi-zone pokes work cleanly', () => {
     scene.poke(api, 212, 192); // calico cat
     scene.poke(api, 133, 178); // chef noodle toss + wok flame
     scene.poke(api, 90, 120);  // lantern sway + sparkles
-    scene.poke(api, 120, 275); // cyclist + puddle splash
+    scene.poke(api, 120, 275); // puddle splash
     scene.poke(api, 133, 45);  // neon buzz
-    assert.ok(api._s.vendingFlash > 0 && api._s.cat.awake > 0 && api._s.chef.flame > 0 && Math.abs(api._s.lanternVel) > 1 && api._s.cyclist.active && api._s.neonPulse > 0);
+    assert.ok(api._s.vendingFlash > 0 && api._s.cat.awake > 0 && api._s.chef.flame > 0 && Math.abs(api._s.lanternVel) > 1 && api._s.sparks.length > 0 && api._s.neonPulse > 0);
     const g = fakeCtx();
     scene.draw(api, g);
     assert.ok(g.calls > 80 && g.calls < 1600, `draw calls reasonable (${g.calls})`);

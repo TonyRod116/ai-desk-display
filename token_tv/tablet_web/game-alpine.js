@@ -224,7 +224,7 @@
       s.hiker.x += s.hiker.dir * 4.8 * dt;
       if (s.hiker.x > 184) s.hiker.dir = -1;
       if (s.hiker.x < 138) s.hiker.dir = 1;
-      s.hiker.y = 245 - Math.sin(clamp((s.hiker.x - 138) / 46, 0, 1) * Math.PI) * 5;
+      s.hiker.y = 247 - Math.sin(clamp((s.hiker.x - 138) / 46, 0, 1) * Math.PI) * 4;
 
       const nearHiker = Math.abs(s.hiker.x - s.dog.x) < 26;
       if (nearHiker && s.dog.greet <= 0) s.dog.greet = 1.5;
@@ -547,7 +547,7 @@
       for (const sk of s.skiers) {
         const pos = pistePos(sk.u);
         const goingRight = pos.x >= sk.lastX;
-        const sc = lerp(0.62, 0.96, sk.u);
+        const sc = lerp(0.76, 1.0, sk.u);
         const jumpLift = sk.jump > 0 ? Math.sin(clamp(sk.jump / 0.9, 0, 1) * Math.PI) * 9 : 0;
         // Faint curved ski carving track behind each skier on the white piste!
         g.globalAlpha = 0.22;
@@ -589,14 +589,14 @@
       // Rare Event: Shy Mini-Yeti peeking out from behind snow-laden pine trees on the left!
       if (s.yeti.active) {
         const peek = Math.sin(clamp(s.yeti.phase / 3.4, 0, 1) * Math.PI);
-        const yx = Math.round(14 + peek * 14);
+        const yx = Math.round(14 + peek * 12);
         const yy = 248;
-        g.fillStyle = '#DCEEFF'; g.fillRect(yx - 4, yy - 12, 8, 12); // fuzzy white body
-        g.fillStyle = '#FFFFFF'; g.fillRect(yx - 3, yy - 15, 6, 4);  // furry head
-        g.fillStyle = '#9EC2E0'; g.fillRect(yx - 2, yy - 14, 4, 2);  // face patch
-        g.fillStyle = '#182438'; g.fillRect(yx - 1, yy - 13, 1, 1); g.fillRect(yx + 1, yy - 13, 1, 1); // blinking eyes
+        g.fillStyle = '#DCEEFF'; g.fillRect(yx - 3, yy - 7, 6, 7);  // fuzzy white body
+        g.fillStyle = '#FFFFFF'; g.fillRect(yx - 2, yy - 9, 4, 3);  // furry head
+        g.fillStyle = '#9EC2E0'; g.fillRect(yx - 1, yy - 8, 2, 1);  // face patch
+        g.fillStyle = '#182438'; g.fillRect(yx - 1, yy - 8, 1, 1); g.fillRect(yx + 1, yy - 8, 1, 1); // eyes
         if (peek > 0.65 && (Math.floor(t * 7) & 1)) {
-          g.fillStyle = '#FFFFFF'; g.fillRect(yx + 4, yy - 12, 2, 3); // cute waving paw!
+          g.fillStyle = '#FFFFFF'; g.fillRect(yx + 3, yy - 7, 1, 2); // waving paw!
         }
       }
       g.fillStyle = '#F2FAFF';
@@ -641,21 +641,21 @@
       }
       g.globalAlpha = 1;
 
-      // 8. TRUE-SCALE Village Characters: Slender 9x15 Lantern Hiker + True-Proportioned 10x6 St. Bernard Dog!
+      // 8. TRUE-SCALE Village Characters: Slender 6x9 Lantern Hiker + True-Proportioned 7x4 St. Bernard Dog!
       // Grounded snow shadows
       g.globalAlpha = 0.30;
       g.fillStyle = '#142038';
-      g.fillRect(Math.round(s.hiker.x - 3), Math.round(s.hiker.y + 7), 7, 2);
-      g.fillRect(Math.round(s.dog.x - 4), Math.round(s.dog.y + 3), 8, 2);
+      g.fillRect(Math.round(s.hiker.x - 2), Math.round(s.hiker.y + 4), 5, 2);
+      g.fillRect(Math.round(s.dog.x - 3), Math.round(s.dog.y + 2), 6, 1);
       g.globalAlpha = 1;
 
       drawSprite(api, g, `hiker_${Math.floor(t * 5) % 4}`, s.hiker.x, s.hiker.y, s.hiker.dir < 0, 1.0);
       // Warm lantern glow pool moving with the hiker across the bridge!
-      const hg = g.createRadialGradient(s.hiker.x + (s.hiker.dir > 0 ? 4 : -4), s.hiker.y, 1, s.hiker.x, s.hiker.y, 13);
+      const hg = g.createRadialGradient(s.hiker.x + (s.hiker.dir > 0 ? 3 : -3), s.hiker.y, 1, s.hiker.x, s.hiker.y, 10);
       hg.addColorStop(0, `rgba(255, 214, 108, ${(0.18 + ph.night * 0.22).toFixed(2)})`);
       hg.addColorStop(1, 'rgba(255, 198, 92, 0)');
       g.fillStyle = hg;
-      g.fillRect(Math.round(s.hiker.x - 13), Math.round(s.hiker.y - 13), 26, 26);
+      g.fillRect(Math.round(s.hiker.x - 10), Math.round(s.hiker.y - 10), 20, 20);
 
       // Pass 2: Warm hearth firelight breathing subtly inside Alpine chalet windows at dusk/night!
       if (ph.night > 0.2 || ph.dusk > 0.2 || s.hearthBoost > 0.05) {

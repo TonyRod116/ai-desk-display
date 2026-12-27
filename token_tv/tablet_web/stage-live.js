@@ -1976,7 +1976,7 @@
         kit.toCanvas(gl, f);
         gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
         const sprites = !!(geo.lights || geo.glints || cfg.craft || cfg.wildlife);
-        drawBase(f, view, B, !sprites && !geo.water && !geo.clouds && view.drift);
+        drawBase(f, view, B, false);
         if (geo.water) drawMesh('water', geo.water, f, view, cfg, clockOf);
         if (geo.clouds) drawMesh('clouds', geo.clouds, f, view, cfg, clockOf);
         gl.enable(gl.SCISSOR_TEST); gl.scissor(0, Math.max(0, f.height - Math.round(fxBottom)), f.width, Math.round(fxBottom));

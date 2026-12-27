@@ -364,10 +364,8 @@
           state.time += STEP;
           state.mood = computeMood(state.readings, state.moodTracker, STEP);
           if (state.pointer.active && state.time - state.pointer.lastAt > 2.2) state.pointer.active = false;
-          const targetPx = state.pointer.active ? clamp(-state.pointer.nx * 3.6, -4, 4) : 0;
-          const targetPy = state.pointer.active ? clamp(-state.pointer.ny * 3.0, -3.5, 3.5) : 0;
-          state.parallax.x += (targetPx - state.parallax.x) * 0.12;
-          state.parallax.y += (targetPy - state.parallax.y) * 0.12;
+          state.parallax.x = 0;
+          state.parallax.y = 0;
           state.pointer.vx *= 0.84; state.pointer.vy *= 0.84;
           try { state.module.step(state.api, STEP); } catch (e) { fail('step: ' + (e && e.message || e)); return; }
           state.frames++;
@@ -408,15 +406,9 @@
       try { state.module.draw(state.api, g); } catch (e) { fail('draw: ' + (e && e.message || e)); return; }
       if (state.mood && state.mood.celebrate > 0.01) drawCelebrationOverlay(g, nw, nh);
       state.renderer = present(nw, nh, l, w, h);
-      const desktop = !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('desktop-view'));
-      if (desktop && state.motion && (Math.abs(state.parallax.x) > 0.04 || Math.abs(state.parallax.y) > 0.04)) {
-        const tx = `scale(1.024) translate3d(${state.parallax.x.toFixed(2)}px, ${state.parallax.y.toFixed(2)}px, 0)`;
-        canvas.style.transform = tx;
-        if (state.cssArt) state.cssArt.style.transform = tx;
-      } else {
-        if (canvas.style.transform) canvas.style.transform = '';
-        if (state.cssArt && state.cssArt.style.transform) state.cssArt.style.transform = '';
-      }
+      // Keep the scene frame rock-steady (no whole-scene zoom or hover movement).
+      if (canvas.style.transform) canvas.style.transform = '';
+      if (state.cssArt && state.cssArt.style.transform) state.cssArt.style.transform = '';
       state.fpsCount = (state.fpsCount || 0) + 1;
       canvas.style.opacity = '1';
     }

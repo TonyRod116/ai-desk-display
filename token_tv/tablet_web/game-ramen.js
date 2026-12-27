@@ -158,7 +158,6 @@
         sparks: [],
         chef: { toss: 0, flame: 0, nextToss: 5.0 },
         cat: { awake: 0, jump: 0, nextAct: 6.2 },
-        cyclist: { active: false, z: 0.05, vz: 0.24, nextAt: 9.0 },
         crow: { x: 158, hop: 0, nextHop: 4.8 },
         lanternAng: 0,
         lanternVel: 0,
@@ -245,19 +244,6 @@
           w.vz = -(0.036 + r() * 0.018);
           w.glanced = false;
         }
-      }
-
-      if (!s.cyclist.active) {
-        s.cyclist.nextAt -= dt;
-        if (s.cyclist.nextAt <= 0) { s.cyclist.active = true; s.cyclist.z = 0.02; s.cyclist.nextAt = 16 + r() * 14; }
-      } else {
-        s.cyclist.z += s.cyclist.vz * dt;
-        if (r() < 0.35) {
-          const p = alleyPos(clamp(s.cyclist.z, 0, 1));
-          s.ripples.push({ x: p.xCenter + 4, y: p.yFoot, age: 0, maxAge: 0.7 });
-          if (s.ripples.length > 20) s.ripples.shift();
-        }
-        if (s.cyclist.z > 1.12) s.cyclist.active = false;
       }
 
       s.chef.nextToss -= dt;
@@ -348,7 +334,6 @@
         s.lanternVel = 4.6;
         burst(x, y, '#FF9442', 7);
       } else {
-        s.cyclist.active = true; s.cyclist.z = 0.08;
         s.ripples.push({ x: clamp(x, 60, 240), y: clamp(y, 240, 345), age: 0, maxAge: 1.1 });
         if (s.ripples.length > 20) s.ripples.shift();
         burst(x, y, '#8CE8FF', 6);
@@ -410,10 +395,10 @@
       }
 
       // 3. TRUE-SCALE 28x42 RAMEN MASTER drawn BEHIND `occ_counter` so he stands genuinely behind counter, cauldron & under noren!
-      const chefFrame = s.chef.toss > 0
-        ? ((Math.floor(t * 10) & 1) ? 'chef_1' : 'chef_2')
-        : ((Math.floor(t * 2.2) & 1) ? 'chef_0' : 'chef_2');
-      drawSpriteScaled(api, g, chefFrame, 72, 232, 1.0, false, 1);
+      const chefFrame = s.chef.toss > 0.25
+        ? 'chef_2'
+        : ((Math.floor(t * 1.4) & 1) ? 'chef_1' : 'chef_0');
+      drawSpriteScaled(api, g, chefFrame, 71, 232, 1.0, false, 1);
 
       // REAL FOREGROUND COUNTER + CAULDRON + STEAMERS OCCLUDER (clips chef's waist cleanly behind the wooden counter!)
       if (drewAtlas) {
@@ -541,70 +526,57 @@
         g.fillRect(236 + vb * 4, 218, 2, 2);
       }
 
-      // 6. Wet Alley TRUE-SCALE Living Traffic (4-frame umbrella pedestrians & scooter + wet contact shadows & puddle reflections!)
+      // 6. Wet Alley TRUE-SCALE Living Traffic (umbrella pedestrians + wet contact shadows & puddle reflections!)
       const actors = [];
       for (const w of s.walkers) {
         if (w.z >= 0 && w.z <= 1.04) actors.push({ kind: 'walker', z: w.z, ref: w });
       }
-      if (s.cyclist.active) actors.push({ kind: 'scooter', z: s.cyclist.z, ref: s.cyclist });
       actors.sort((a, b) => a.z - b.z);
 
       for (const act of actors) {
         const pos = alleyPos(clamp(act.z, 0, 1.04));
-        if (act.kind === 'walker') {
-          const w = act.ref;
-          const wx = pos.xCenter + w.lane * pos.scale;
-          const stepIdx = Math.floor(w.stepAccum + w.phase * 2) % 8;
-          const goingAway = w.vz < 0;
-          const spriteKey = w.glance > 0 ? `${w.type}_glance` : `${w.type}_${goingAway ? 'b' : 'f'}_${stepIdx}`;
-          // Smooth atmospheric mist fade at far alley entry & foreground exit
-          const edgeFade = smoothstep(0.0, 0.14, w.z) * (1 - smoothstep(0.98, 1.06, w.z));
-          // Grounded wet contact shadow under shoes (shifts smoothly with stride!)
-          const strideShift = w.glance > 0 ? 0 : Math.sin((stepIdx / 8) * Math.PI * 2) * 1.6 * pos.scale;
-          g.globalAlpha = 0.36 * edgeFade;
-          g.fillStyle = '#090D16';
-          g.fillRect(Math.round(wx - 6 * pos.scale + strideShift), Math.round(pos.yFoot - 1), Math.round(12 * pos.scale), 2);
-          // Rippling elongated vertical cobblestone reflection below feet!
-          const rCol = w.type === 'walk_red' ? '#FF5E5E' : w.type === 'walk_yel' ? '#FFD466' : w.type === 'walk_cyn' ? '#6EE4FF' : '#B8DEFA';
-          g.globalAlpha = 0.24 * edgeFade;
-          g.fillStyle = rCol;
-          for (let ry = 0; ry < 4; ry++) {
-            const rw = Math.max(2, Math.round((8 - ry) * pos.scale));
-            const rxOff = Math.round(Math.sin(t * 6 + ry * 1.4 + w.phase) * 1.2);
-            g.fillRect(Math.round(wx - rw / 2 + rxOff), Math.round(pos.yFoot + 2 + ry * 3), rw, 2);
-          }
+        const w = act.ref;
+        const wx = pos.xCenter + w.lane * pos.scale;
+        const stepIdx = Math.floor(w.stepAccum + w.phase * 2) % 8;
+        const goingAway = w.vz < 0;
+        const spriteKey = w.glance > 0 ? `${w.type}_glance` : `${w.type}_${goingAway ? 'b' : 'f'}_${stepIdx}`;
+        // Smooth atmospheric mist fade at far alley entry & foreground exit
+        const edgeFade = smoothstep(0.0, 0.14, w.z) * (1 - smoothstep(0.98, 1.06, w.z));
+        // Grounded wet contact shadow under shoes (shifts smoothly with stride!)
+        const strideShift = w.glance > 0 ? 0 : Math.sin((stepIdx / 8) * Math.PI * 2) * 1.6 * pos.scale;
+        g.globalAlpha = 0.36 * edgeFade;
+        g.fillStyle = '#090D16';
+        g.fillRect(Math.round(wx - 6 * pos.scale + strideShift), Math.round(pos.yFoot - 1), Math.round(12 * pos.scale), 2);
+        // Rippling elongated vertical cobblestone reflection below feet!
+        const rCol = w.type === 'walk_red' ? '#FF5E5E' : w.type === 'walk_yel' ? '#FFD466' : w.type === 'walk_cyn' ? '#6EE4FF' : '#B8DEFA';
+        g.globalAlpha = 0.24 * edgeFade;
+        g.fillStyle = rCol;
+        for (let ry = 0; ry < 4; ry++) {
+          const rw = Math.max(2, Math.round((8 - ry) * pos.scale));
+          const rxOff = Math.round(Math.sin(t * 6 + ry * 1.4 + w.phase) * 1.2);
+          g.fillRect(Math.round(wx - rw / 2 + rxOff), Math.round(pos.yFoot + 2 + ry * 3), rw, 2);
+        }
+        g.globalAlpha = 1;
+        const windSway = Math.sin(t * 2.9 + w.phase * 1.7) * 0.75 * pos.scale;
+        drawSpriteScaled(api, g, spriteKey, wx + windSway, pos.yFoot, pos.scale, false, 0.96 * edgeFade);
+        // Warm ramen-stall glow catching walker's face & umbrella when they pause to peek inside!
+        if (w.glance > 0 && edgeFade > 0.4) {
+          const gg = g.createRadialGradient(wx - 4 * pos.scale, pos.yFoot - 58 * pos.scale, 1, wx - 4 * pos.scale, pos.yFoot - 58 * pos.scale, Math.round(16 * pos.scale));
+          gg.addColorStop(0, 'rgba(255, 206, 114, 0.26)');
+          gg.addColorStop(1, 'rgba(255, 180, 74, 0)');
+          g.fillStyle = gg;
+          const gr = Math.round(16 * pos.scale);
+          g.fillRect(Math.round(wx - 4 * pos.scale - gr), Math.round(pos.yFoot - 58 * pos.scale - gr), gr * 2, gr * 2);
+        }
+        // Crisp falling raindrops bouncing off the top of the walker's umbrella canopy!
+        if (edgeFade > 0.5 && Math.sin(t * 14 + w.phase * 5) > 0.35) {
+          const umbTopY = Math.round(pos.yFoot - 88 * pos.scale);
+          const dropX = Math.round(wx + Math.sin(t * 9.3 + w.phase) * 11 * pos.scale);
+          g.globalAlpha = 0.55 * edgeFade;
+          g.fillStyle = '#D6F2FF';
+          g.fillRect(dropX, umbTopY - 1, 1, 1);
+          g.fillRect(dropX + 2, umbTopY - 2, 1, 1);
           g.globalAlpha = 1;
-          const windSway = Math.sin(t * 2.9 + w.phase * 1.7) * 0.75 * pos.scale;
-          drawSpriteScaled(api, g, spriteKey, wx + windSway, pos.yFoot, pos.scale, false, 0.96 * edgeFade);
-          // Warm ramen-stall glow catching walker's face & umbrella when they pause to peek inside!
-          if (w.glance > 0 && edgeFade > 0.4) {
-            const gg = g.createRadialGradient(wx - 4 * pos.scale, pos.yFoot - 58 * pos.scale, 1, wx - 4 * pos.scale, pos.yFoot - 58 * pos.scale, Math.round(16 * pos.scale));
-            gg.addColorStop(0, 'rgba(255, 206, 114, 0.26)');
-            gg.addColorStop(1, 'rgba(255, 180, 74, 0)');
-            g.fillStyle = gg;
-            const gr = Math.round(16 * pos.scale);
-            g.fillRect(Math.round(wx - 4 * pos.scale - gr), Math.round(pos.yFoot - 58 * pos.scale - gr), gr * 2, gr * 2);
-          }
-          // Crisp falling raindrops bouncing off the top of the walker's umbrella canopy!
-          if (edgeFade > 0.5 && Math.sin(t * 14 + w.phase * 5) > 0.35) {
-            const umbTopY = Math.round(pos.yFoot - 88 * pos.scale);
-            const dropX = Math.round(wx + Math.sin(t * 9.3 + w.phase) * 11 * pos.scale);
-            g.globalAlpha = 0.55 * edgeFade;
-            g.fillStyle = '#D6F2FF';
-            g.fillRect(dropX, umbTopY - 1, 1, 1);
-            g.fillRect(dropX + 2, umbTopY - 2, 1, 1);
-            g.globalAlpha = 1;
-          }
-        } else {
-          const sx = pos.xCenter + 4;
-          const sFrame = (Math.floor(t * 10) & 1) ? 'scooter_1' : 'scooter_0';
-          const hr = Math.round(20 * pos.scale);
-          const rg = g.createRadialGradient(sx + 6, pos.yFoot - 2, 1, sx + 8, pos.yFoot + 2, hr);
-          rg.addColorStop(0, 'rgba(255, 240, 168, 0.58)');
-          rg.addColorStop(1, 'rgba(255, 210, 110, 0)');
-          g.fillStyle = rg;
-          g.fillRect(sx - hr, pos.yFoot - hr, hr * 2, hr * 2);
-          drawSpriteScaled(api, g, sFrame, sx, pos.yFoot, pos.scale * 1.0, false, 1);
         }
       }
 

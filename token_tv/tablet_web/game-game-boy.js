@@ -1053,9 +1053,10 @@
       if (!hit) return;
       const label = hit === 'dpad' ? null : hit === 'lcd' ? 'a' : hit;
       if (label) s.taps[label] = 8;
-      if (hit === 'select') {
+      if (hit === 'select' || hit === 'a') {
         s.cartMode = ((s.cartMode || 0) + 1) % 3; // cycle Platform -> Space Shooter -> Retro Snake!
-      } else if (hit === 'a' || hit === 'lcd') {
+      }
+      if (hit === 'a' || hit === 'lcd') {
         if (!s.popups) s.popups = [];
         s.popups.push({ x: clamp((s.game.p ? s.game.p.x - s.game.cam : 60), 16, LCD.w - 30), y: clamp((s.game.p ? s.game.p.y - 14 : 76), 40, LCD.h - 20), t: 24 });
         if (s.popups.length > 6) s.popups.shift();
