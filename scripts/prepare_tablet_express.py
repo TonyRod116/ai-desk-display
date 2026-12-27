@@ -524,11 +524,11 @@ def prepare(cabin, landscapes, out, *, fps=24, seconds=DEFAULT_SECONDS, previews
             continue
         video = out / f'scene-{name}.webm'
         total = fps * seconds
-        crf = 24 if seconds <= 240 else 33
-        max_kbps = 1300 if seconds <= 240 else 590
-        rate_cap = 1550 if seconds <= 240 else 670
+        crf = 24 if seconds <= 240 else 34
+        max_kbps = 1300 if seconds <= 240 else 540
+        rate_cap = 1550 if seconds <= 240 else 620
         w, h, written = media.encode_webm((scene.frame(i / total) for i in range(total)), fps, video,
-                                          crf=crf, max_kbps=max_kbps, speed=4, qmax=46, rate_cap_kbps=rate_cap, threads=4)
+                                          crf=crf, max_kbps=max_kbps, speed=4, qmax=52, rate_cap_kbps=rate_cap, threads=4)
         entries[name] = media.scene_entry('photo', video.name, 'video', w, h, fps=fps,
                                           loop_seconds=written / fps, still=f'scene-{name}.jpg', focus=(.5, .42))
         media.update_manifest(name, entries[name], directory=out)
