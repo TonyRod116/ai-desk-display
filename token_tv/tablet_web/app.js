@@ -405,6 +405,7 @@
       setReadings: (latest) => each((s) => { if (s.setReadings) s.setReadings(latest); }),
       setWeather: (latest) => each((s) => { if (s.setWeather) s.setWeather(latest); }),
       poke: (x, y) => { if (active && active.poke) active.poke(x, y); },
+      setPointer: (x, y) => { if (active && active.setPointer) active.setPointer(x, y); },
       status: () => (active ? active.status() : { renderer: 'plain', tier: 'plain' }),
     };
   }
@@ -1083,6 +1084,8 @@
   intro.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setPicture(!pictureMode); } });
   // a touch on the picture reaches the scene (ripples, sparks), and a first touch anywhere lets the browser play sounds
   slot.addEventListener('pointerdown', (event) => { if (stage && typeof stage.poke === 'function') stage.poke(event.clientX, event.clientY); });
+  slot.addEventListener('pointermove', (event) => { if (stage && typeof stage.setPointer === 'function') stage.setPointer(event.clientX, event.clientY); }, { passive: true });
+  slot.addEventListener('pointerleave', () => { if (stage && typeof stage.setPointer === 'function') stage.setPointer(null, null); }, { passive: true });
   document.addEventListener('pointerdown', () => { if (sound && sound.state() === 'locked') sound.unlock(); if (nightNow > 0) { nightWakeUntil = Date.now() + 60000; tickNight(); } }, { capture: true });
   document.addEventListener('visibilitychange',() => {
     if (document.hidden) { resetPictureTouches(); if (stage) stage.pause(); return; }

@@ -150,6 +150,14 @@
         bolt: null,
         boltTimer: 13.0,
         bellRing: 0,
+        // Rare WOW events: Kraken tentacle illuminated by 360° beam + front-glass rain droplets + panic distress flare!
+        kraken: { active: false, age: 0, x: 78, y: 248, nextAt: 26 + r() * 22 },
+        glassDrops: [
+          { x: 42, y: 48, vy: 12, life: 0 },
+          { x: 138, y: 92, vy: 10, life: 0 },
+          { x: 214, y: 124, vy: 14, life: 0 },
+        ],
+        panicFlareTimer: 5.0,
       };
     },
 
@@ -219,9 +227,41 @@
         if (drop.x < -8) drop.x = W + 6;
       }
       if (s.bolt) { s.bolt.life -= dt; if (s.bolt.life <= 0) s.bolt = null; }
-      else if (stormy) {
+      else {
         s.boltTimer -= dt;
-        if (s.boltTimer <= 0) { s.bolt = { x: 24 + r() * 120, life: 0.32 }; s.boltTimer = 7 + r() * 10; }
+        if (s.boltTimer <= 0) { s.bolt = { x: 24 + r() * 120, life: 0.34 }; s.boltTimer = (stormy ? 7 : 22) + r() * 14; }
+      }
+
+      // Rare Event: Kraken tentacle surging out of the ocean just as the 360° Fresnel beam sweeps left!
+      if (s.kraken.active) {
+        s.kraken.age += dt;
+        if (s.kraken.age > 3.6) { s.kraken.active = false; s.kraken.nextAt = 34 + r() * 22; }
+      } else {
+        s.kraken.nextAt -= dt;
+        const beamLeft = Math.cos(s.beamAng) < -0.55 || Math.cos(s.beamAng + Math.PI) < -0.55;
+        if (s.kraken.nextAt <= 0 && beamLeft) {
+          s.kraken.active = true; s.kraken.age = 0; s.kraken.x = 58 + r() * 54; s.kraken.y = 242 + r() * 18;
+        }
+      }
+
+      // Glistening storm raindrops rolling gently down the front glass
+      for (const gd of s.glassDrops) {
+        if (gd.life > 0) {
+          gd.y += gd.vy * dt;
+          gd.life -= dt;
+        } else if (r() < (stormy ? 0.04 : 0.008)) {
+          gd.x = 18 + r() * 230; gd.y = 24 + r() * 150; gd.vy = 9 + r() * 10; gd.life = 1.6 + r() * 1.4;
+        }
+      }
+
+      // Quota panic (<15%): fishing trawler periodically launches a rising crimson distress flare!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      if (mood && mood.panic && !s.flare) {
+        s.panicFlareTimer -= dt;
+        if (s.panicFlareTimer <= 0) {
+          s.flare = { x: s.boat.x + 4, y: s.boat.y - 6, vx: 7, vy: -38, life: 1.65 };
+          s.panicFlareTimer = 9.0;
+        }
       }
 
       if (s.flare) {
@@ -262,6 +302,10 @@
       } else {
         s.whale.active = true; s.whale.age = 0.05;
         s.whale.x = clamp(x, 36, 176); s.whale.y = clamp(y, 260, 336);
+        if (x < 120) {
+          s.kraken.active = true; s.kraken.age = 0.05;
+          s.kraken.x = clamp(x + 18, 42, 118); s.kraken.y = clamp(y, 226, 256);
+        }
         burst(s.whale.x, s.whale.y - 6, '#D8F6FF', 8);
       }
     },
@@ -565,6 +609,37 @@
         }
       }
 
+      // Rare Event: Curling Kraken tentacle illuminated dramatically in the dark surf as the beam sweeps by!
+      if (s.kraken.active) {
+        const ku = clamp(s.kraken.age / 3.6, 0, 1);
+        const rise = Math.sin(ku * Math.PI);
+        const kx = Math.round(s.kraken.x), ky = Math.round(s.kraken.y);
+        const hTot = Math.round(28 * rise);
+        if (hTot > 3) {
+          for (let seg = 0; seg < hTot; seg += 2) {
+            const f = seg / Math.max(1, hTot);
+            const curl = Math.sin(f * 3.8 + t * 5.2) * (2.5 + f * 5.0);
+            const thick = Math.max(2, Math.round(6 * (1 - f * 0.65)));
+            const sx = Math.round(kx + curl - thick / 2);
+            const sy = ky - seg;
+            g.fillStyle = '#14263C';
+            g.fillRect(sx, sy, thick, 2);
+            // Rim light catching golden lighthouse beam + sucker spots
+            g.fillStyle = '#FFE4A4';
+            g.globalAlpha = 0.55 * rise;
+            g.fillRect(sx + thick - 1, sy, 1, 2);
+            if ((seg % 6) === 0 && thick >= 3) { g.fillStyle = '#5CA8B8'; g.fillRect(sx + 1, sy, 1, 1); }
+            g.globalAlpha = 1;
+          }
+          // Splashing white foam ring at tentacle base
+          g.globalAlpha = 0.72 * rise;
+          g.fillStyle = '#E4F8FF';
+          g.fillRect(kx - 8, ky, 16, 2);
+          g.fillRect(kx - 11, ky + 2, 22, 1);
+          g.globalAlpha = 1;
+        }
+      }
+
       // REAL FOREGROUND LEFT COASTAL SEA-STACK ROCKS OCCLUDER!
       if (drewAtlas) {
         drawFrame(api, g, 'occ_rocks_night', 0, 0, 1);
@@ -667,6 +742,20 @@
         g.globalAlpha = clamp(p.life * 1.6, 0, 1);
         g.fillStyle = p.col;
         g.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
+      }
+      // Subtle translucent water droplets gliding down the front window glass + lightning rim illumination!
+      for (const gd of s.glassDrops) {
+        if (gd.life <= 0) continue;
+        g.globalAlpha = clamp(gd.life * 0.35, 0, 0.42);
+        g.fillStyle = '#D8F2FF';
+        g.fillRect(Math.round(gd.x), Math.round(gd.y), 2, 3);
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(Math.round(gd.x), Math.round(gd.y), 1, 1);
+      }
+      if (s.bolt && s.bolt.life > 0.12) {
+        g.globalAlpha = clamp((s.bolt.life - 0.12) * 0.85, 0, 0.18);
+        g.fillStyle = '#C8E8FF';
+        g.fillRect(0, 0, W, H);
       }
       g.globalAlpha = 1;
     },

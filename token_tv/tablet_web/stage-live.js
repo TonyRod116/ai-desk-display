@@ -975,7 +975,7 @@
 
   // Small, bounded overlays registered to the photograph rather than to the screen.
   const PHOTO_DETAILS_FS = [
-    'uniform vec2 uRes; uniform vec4 uPic; uniform vec4 uDetail;',
+    'uniform vec2 uRes; uniform vec4 uPic; uniform vec4 uDetail; uniform vec4 uMood;',
     'float vSoftFacade(vec2 p, float x1, float x2, float roof) {',
     '  return smoothstep(x1 - .002, x1 + .002, p.x) * (1.0 - smoothstep(x2 - .002, x2 + .002, p.x)) * smoothstep(roof - .003, roof + .004, p.y);',
     '}',
@@ -1129,8 +1129,21 @@
     '    float rDust = ringBand * smoothstep(.92, .995, sin(p.x * 95.0 + sin(p.y * 27.0) * 5.2 - clock * 12.0) * sin(p.y * 68.0 - sin(p.x * 39.0) * 4.7 + clock * 8.0));',
     '    float twScan = occ * smoothstep(.90, .99, sin(p.y * 78.0 - clock * 14.0 + p.x * 18.0)) * (1.0 - smoothstep(.72, .84, p.y));',
     '    colour += skyFree * (vec3(.52, .98, 1.0) * hTick * .28 + vec3(1.0, .78, 1.0) * rDust * .30) + vec3(.42, .86, 1.0) * twScan * .12;',
+    '    // Maxi WOW: Giant Blade-Runner Holographic Koi swimming past the canyon + Patrol Spinner spotlight + neon glass bokeh drops!',
+    '    float koiX = fract(seconds * .032 + .18) * 1.16 - .08;',
+    '    vec2 kp = vec2(p.x - koiX, p.y - (.39 + .026 * sin(clock * 6.0 + p.x * 9.0)));',
+    '    float kWave = sin(kp.x * 95.0 - clock * 18.0) * .0045;',
+    '    float kBody = exp(-((kp.x * kp.x) / (.036 * .036) + ((kp.y - kWave) * (kp.y - kWave)) / (.011 * .011)));',
+    '    float kTail = exp(-(((kp.x + .038) * (kp.x + .038)) / (.018 * .018) + ((kp.y - kWave * 1.5) * (kp.y - kWave * 1.5)) / (.016 * .016)));',
+    '    float kGlitch = .75 + .25 * sin(p.y * 280.0 - clock * 26.0);',
+    '    colour += skyFree * kGlitch * (vec3(1.0, .36, .78) * kBody * .34 + vec3(.32, .96, 1.0) * (kBody * .18 + kTail * .30));',
+    '    float patBeam = vSearchBeam(p, vec2(.58 + .16 * sin(clock * 4.0), .64), sin(clock * 5.0) * .45, .062, .42);',
+    '    colour += skyFree * vec3(.44, .94, 1.0) * patBeam * .16;',
+    '    float nb1 = exp(-dot((p - vec2(.16, fract(seconds * .055 + .2))) * vec2(2.0, 1.0), (p - vec2(.16, fract(seconds * .055 + .2))) * vec2(2.0, 1.0)) / (.005 * .005));',
+    '    float nb2 = exp(-dot((p - vec2(.84, fract(seconds * .048 + .6))) * vec2(2.0, 1.0), (p - vec2(.84, fract(seconds * .048 + .6))) * vec2(2.0, 1.0)) / (.005 * .005));',
+    '    colour += (vec3(.42, .92, 1.0) * nb1 + vec3(1.0, .44, .88) * nb2) * .22;',
     '  } else if (uDetail.x < 2.5) {',
-    '    // Cozy Mountain Home (3 passes): shoreline crest shimmer + drifting warm window dust/fireflies + window glass sheen',
+    '    // Cozy Mountain Home (3 passes + Maxi WOW): shoreline shimmer + fireflies + flickering fireplace floor warmth + window rain + rare terrace deer!',
     '    float depth = p.y - (.771 + .035 * (p.x - .45));',
     '    float edge = (1.0 - smoothstep(.008,.033,abs(depth))) * smoothstep(.30,.42,p.x) * (1.0-smoothstep(.65,.735,p.x));',
     '    float a = sin(p.x*157.0 + p.y*85.0 + clock*19.0 + .7*sin(p.y*77.0-clock*11.0));',
@@ -1146,8 +1159,15 @@
     '    colour += inWin * (vec3(1.0, .86, .52) * (m1 + m2 + m3 + m4) * (.22 + .36 * duskBoost));',
     '    float sheen = exp(-((p.x - .22 - (p.y - .45) * .65) * (p.x - .22 - (p.y - .45) * .65)) / (.045 * .045)) * (.5 + .5 * sin(clock * 2.0));',
     '    colour += inWin * vec3(.95, .92, .84) * sheen * uDetail.z * .05;',
+    '    // Warm crackling fireplace glow dancing across lower cabin floor + delicate glass raindrops',
+    '    float fireFl = .72 + .28 * sin(clock * 19.0) * sin(clock * 11.0 + 1.4);',
+    '    float floorGlow = smoothstep(.78, .94, p.y) * smoothstep(.06, .35, p.x) * (1.0 - smoothstep(.62, .94, p.x));',
+    '    colour += vec3(1.0, .54, .18) * floorGlow * fireFl * (.10 + .16 * duskBoost);',
+    '    float rd1 = exp(-dot((p - vec2(.18, .42 + fract(seconds * .07 + .1) * .34)) * vec2(2.8, 1.0), (p - vec2(.18, .42 + fract(seconds * .07 + .1) * .34)) * vec2(2.8, 1.0)) / (.0042 * .0042));',
+    '    float rd2 = exp(-dot((p - vec2(.52, .42 + fract(seconds * .06 + .5) * .34)) * vec2(2.8, 1.0), (p - vec2(.52, .42 + fract(seconds * .06 + .5) * .34)) * vec2(2.8, 1.0)) / (.0042 * .0042));',
+    '    colour += inWin * vec3(.78, .92, 1.0) * (rd1 + rd2) * .20 * duskBoost;',
     '  } else if (uDetail.x < 3.5) {',
-    '    // Paradise HD (3 passes): curved diagonal wet-sand swash + sunlit sea-foam lace + tropical sunbeams & sailboat sparkle',
+    '    // Paradise HD (3 passes + Maxi WOW): wet-sand swash + sunbeams + lagoon sparkle + rare vintage seaplane & leaping bay dolphin!',
     '    float shore = .245 + .18 * max(0.0,p.y-.60) + .038 * sin((p.y - .60) * 14.0);',
     '    float swell = (.016*sin(clock*11.0 + p.y*16.0) + .0042*sin(clock*23.0-p.y*28.0))*smoothstep(.60,.74,p.y);',
     '    float wet = shore + swell - p.x;',
@@ -1166,8 +1186,22 @@
     '    float hBand = exp(-((p.y - .602) * (p.y - .602)) / (.0024 * .0024)) * smoothstep(.44, .58, p.x);',
     '    float hSpark = smoothstep(.84, .99, sin(p.x * 120.0 + sin(p.y * 90.0) * 3.0 + clock * 11.0) * sin(p.x * 63.0 - clock * 7.0));',
     '    colour += vec3(1.0, .99, .90) * hBand * hSpark * .26;',
+    '    // Rare vintage seaplane gliding gently across the distant Caribbean horizon (seconds 12..30)',
+    '    float spT = clamp((seconds - 12.0) / 18.0, 0.0, 1.0);',
+    '    float spOn = step(12.0, seconds) * step(seconds, 30.0) * smoothstep(0.0, .1, spT) * (1.0 - smoothstep(.9, 1.0, spT));',
+    '    vec2 spPos = vec2(.15 + spT * .78, .385 + .012 * sin(spT * 6.28));',
+    '    vec2 spd = (p - spPos) * vec2(1.0, 3.2);',
+    '    float spPlane = exp(-dot(spd, spd) / (.0065 * .0065)) * spOn;',
+    '    float spTrail = exp(-((p.y - spPos.y) * (p.y - spPos.y)) / (.0014 * .0014)) * smoothstep(spPos.x - .11, spPos.x, p.x) * (1.0 - step(spPos.x, p.x)) * spOn;',
+    '    colour += vec3(1.0, .96, .88) * (spPlane * .42 + spTrail * .14);',
+    '    // Rare leaping bay dolphin flash near the sailboat (seconds 42..47)',
+    '    float dlT = clamp((seconds - 42.0) / 5.0, 0.0, 1.0);',
+    '    float dlOn = step(42.0, seconds) * step(seconds, 47.0) * sin(dlT * 3.14159);',
+    '    vec2 dlPos = vec2(.44 + dlT * .14, .635 - sin(dlT * 3.14159) * .026);',
+    '    float dlSplash = exp(-dot((p - dlPos) * vec2(1.4, 2.4), (p - dlPos) * vec2(1.4, 2.4)) / (.008 * .008)) * dlOn;',
+    '    colour += vec3(.86, .98, 1.0) * dlSplash * .36;',
     '  } else if (uDetail.x < 4.5) {',
-    '    // Peaceful House (3 passes): daytime sand pawprints + sunlit indoor motes / twilight outdoor fireflies + night stars',
+    '    // Peaceful House (3 passes + Maxi WOW): pawprints + fireflies + billowing linen curtains + night shooting stars reflected on sea!',
     '    float isDay = step(.85, uDetail.z);',
     '    float progress = clamp((seconds - 49.0)/11.0,0.0,1.0);',
     '    float passed = .184 + .659 * progress - p.x;',
@@ -1187,15 +1221,30 @@
     '    float nightAmt = 1.0 - smoothstep(.25, .65, uDetail.z);',
     '    colour += winH * mix(vec3(1.0, .94, .76) * .18, vec3(.96, 1.0, .58) * .44, nightAmt) * (f1 + f2 + f3);',
     '    float nStars = vStar(p, vec2(.34, .25), clock * 5.0, .5) + vStar(p, vec2(.49, .23), clock * 7.0, 2.0) + vStar(p, vec2(.66, .26), clock * 6.0, 4.1);',
-    '    colour += winH * nightAmt * vec3(.84, .92, 1.0) * nStars * .42;',
-    '  } else {',
-    '    // Cyberpunk City (3 passes): volumetric searchlights behind towers + glass elevators + crimson beacons + neon river shimmer',
+    '    // Night shooting star across the ocean window + mirrored reflection shimmer on the water!',
+    '    float shStar = vMeteor(p, vec2(.32, .24), vec2(.24, .09), mod(seconds, 16.0) - 3.0);',
+    '    float shRefl = vMeteor(vec2(p.x, .82 - p.y), vec2(.32, .24), vec2(.24, .09), mod(seconds, 16.0) - 3.0) * smoothstep(.52, .57, p.y) * (1.0 - smoothstep(.66, .74, p.y));',
+    '    colour += winH * nightAmt * vec3(.84, .92, 1.0) * (nStars * .42 + shStar * .85) + nightAmt * vec3(.72, .88, 1.0) * shRefl * .38;',
+    '    // Gently billowing linen curtain breeze shimmer along left/right French-door edges',
+    '    float breeze = .012 * sin(p.y * 14.0 - clock * 5.0) * smoothstep(.22, .72, p.y);',
+    '    float curL = exp(-((p.x - (.235 + breeze)) * (p.x - (.235 + breeze))) / (.014 * .014));',
+    '    float curR = exp(-((p.x - (.795 - breeze)) * (p.x - (.795 - breeze))) / (.014 * .014));',
+    '    colour += vec3(1.0, .96, .88) * (curL + curR) * smoothstep(.18, .26, p.y) * (1.0 - smoothstep(.78, .86, p.y)) * .085;',
+    '  } else if (uDetail.x < 5.5) {',
+    '    // Cyberpunk City (3 passes + Maxi WOW): searchlights + elevators + beacons + elevated NEON MONORAIL + mothership scanner!',
     '    float cSide = max(vSoftFacade(p, 0.0, .213, .121 + .48 * p.x), vSoftFacade(p, .894, 1.0, .232 - .65 * (p.x - .894)));',
     '    float cOcc = max(cSide, max(vSoftFacade(p, .318, .385, .327 + 1.3 * abs(p.x - .354)), vSoftFacade(p, .819, .861, .294 + 2.0 * abs(p.x - .835))));',
     '    float cFree = 1.0 - cOcc;',
     '    float cb1 = vSearchBeam(p, vec2(.44, .68), sin(clock * 2.0) * .32 - .06, .072, .56);',
     '    float cb2 = vSearchBeam(p, vec2(.68, .66), sin(clock * 2.0 + 2.5) * .30 + .08, .068, .54);',
     '    colour += cFree * (vec3(.24, .86, 1.0) * cb1 * .18 + vec3(1.0, .42, .26) * cb2 * .15);',
+    '    // Mothership downward scanning beam from hovering saucer (0.58, 0.27)',
+    '    vec2 md = p - vec2(.58, .27);',
+    '    float mDown = smoothstep(0.0, .06, md.y) * (1.0 - smoothstep(.24, .44, md.y));',
+    '    float mCx = .58 + md.y * (sin(clock * 3.0) * .34);',
+    '    float mW = .008 + max(0.0, md.y) * .11;',
+    '    float mBeam = exp(-((p.x - mCx) * (p.x - mCx)) / (mW * mW)) * mDown;',
+    '    colour += cFree * vec3(.34, .92, 1.0) * mBeam * .16;',
     '    float ce1 = vElev(p, .354, .36, .66, clock * 3.0, 0.5);',
     '    float ce2 = vElev(p, .835, .34, .66, clock * 4.0, 2.7);',
     '    float ce3 = vElev(p, .545, .44, .68, clock * 5.0, 1.4);',
@@ -1203,11 +1252,40 @@
     '    float cbcn = vBeacon(p, vec2(.354, .326), clock * 10.0, 0.2) + vBeacon(p, vec2(.835, .294), clock * 10.0, 2.6)',
     '               + vBeacon(p, vec2(.545, .418), clock * 8.0, 4.4);',
     '    colour += vec3(1.0, .28, .22) * cbcn * .62;',
+    '    // Glowing elevated neon monorail streaking swiftly across the central bridge!',
+    '    float monoU = fract(seconds * .078);',
+    '    float monoX = monoU * 1.4 - .2;',
+    '    float monoCar = smoothstep(monoX - .14, monoX - .01, p.x) * (1.0 - smoothstep(monoX - .01, monoX + .01, p.x)) * exp(-((p.y - .675) * (p.y - .675)) / (.0036 * .0036));',
+    '    colour += vec3(.48, .98, 1.0) * monoCar * .58;',
     '    float cLane = vLanePod(p, .648, .18, 4.6, 1.0, seconds, .20, .0032) + vLanePod(p, .662, .23, 5.4, -1.0, seconds, .65, .0030);',
     '    colour += cFree * vec3(.44, .92, 1.0) * cLane * .32;',
     '    float riv = smoothstep(.755, .790, p.y) * (1.0 - smoothstep(.910, .945, p.y)) * smoothstep(.47, .53, p.x) * (1.0 - smoothstep(.66, .71, p.x));',
     '    float rWave = (.5 + .5 * sin(p.y * 230.0 - clock * 20.0 + p.x * 38.0)) * (.5 + .5 * sin(p.x * 95.0 + clock * 10.0));',
     '    colour += riv * mix(vec3(.28, .86, 1.0), vec3(1.0, .58, .28), .5 + .5 * sin(p.x * 16.0)) * rWave * .14;',
+    '  } else {',
+    '    // Infinite Express (Maxi WOW!): Periodic dark tunnel passage + interior lamp reflection + biome color shift + white locomotive steam + coffee steam!',
+    '    float inGlass = smoothstep(.11, .16, p.x) * (1.0 - smoothstep(.84, .89, p.x)) * smoothstep(.18, .23, p.y) * (1.0 - smoothstep(.79, .84, p.y));',
+    '    // Tunnel transit window: seconds 26..31 of the 64s closed loop!',
+    '    float tunIn = smoothstep(25.5, 26.4, seconds) * (1.0 - smoothstep(29.8, 30.8, seconds));',
+    '    float tunAlpha = inGlass * tunIn * .82;',
+    '    // Stroboscopic warm sodium tunnel wall lights racing swiftly horizontally outside!',
+    '    float tRib = exp(-((fract(p.x * 3.5 + seconds * 2.8) - .5) * (fract(p.x * 3.5 + seconds * 2.8) - .5)) / (.018 * .018));',
+    '    float tLamp = exp(-dot((p - vec2(.50, .54)) * vec2(1.3, 1.1), (p - vec2(.50, .54)) * vec2(1.3, 1.1)) / (.16 * .16));',
+    '    // Subtle landscape mood shift after exiting the tunnel (golden valley -> alpine cobalt -> rose dusk!)',
+    '    float journey = smoothstep(30.6, 32.0, seconds) * (1.0 - smoothstep(56.0, 60.0, seconds));',
+    '    vec3 biomeTint = vec3(.96, .66, .34) * inGlass * journey * .085;',
+    '    // Periodic billowy white locomotive steam drifting past upper-left window pane',
+    '    float stmOn = smoothstep(6.0, 8.0, seconds) * (1.0 - smoothstep(16.0, 19.0, seconds));',
+    '    float stmPuff = (.5 + .5 * sin(p.x * 18.0 + seconds * 3.2 + sin(p.y * 22.0) * 1.4)) * smoothstep(.16, .28, p.y) * (1.0 - smoothstep(.36, .48, p.y)) * (1.0 - smoothstep(.42, .82, p.x));',
+    '    // Delicate warm coffee steam wisp curling gently near the lower mahogany table',
+    '    float cupWisp = exp(-((p.x - (.48 + .018 * sin(p.y * 36.0 - clock * 10.0))) * (p.x - (.48 + .018 * sin(p.y * 36.0 - clock * 10.0)))) / (.016 * .016)) * smoothstep(.76, .84, p.y) * (1.0 - smoothstep(.88, .96, p.y));',
+    '    alpha = tunAlpha;',
+    '    colour = vec3(.03, .04, .07) * tunAlpha + inGlass * tunIn * (vec3(1.0, .74, .34) * tRib * .34 + vec3(1.0, .80, .48) * tLamp * .26) + biomeTint + inGlass * vec3(.92, .96, 1.0) * stmPuff * stmOn * .16 + vec3(1.0, .95, .86) * cupWisp * .14;',
+    '  }',
+    '  // Global quota-reset celebration shimmer across upper sky when uMood.y > 0!',
+    '  if (uMood.y > 0.01) {',
+    '    float cs = vStar(p, vec2(.24, .18 + fract(seconds * .12) * .25), clock * 16.0, 0.2) + vStar(p, vec2(.52, .14 + fract(seconds * .15 + .3) * .28), clock * 18.0, 1.8) + vStar(p, vec2(.78, .20 + fract(seconds * .11 + .6) * .24), clock * 15.0, 3.5);',
+    '    colour += vec3(1.0, .90, .48) * cs * uMood.y * .72;',
     '  }',
     '  gl_FragColor = vec4(colour,alpha);',
     '}',
@@ -1779,19 +1857,22 @@
     }
 
     function drawSceneDetails(f, view, cfg) {
-      if (!cfg.wildlife) return 0;
-      const name = f.info.name, phase = phase64(f.time), part = photoPart(f.info);
+      const base = String(f.info.name || '').replace(/-(?:dawn|day|dusk|night)$/, '');
+      if (!cfg.wildlife && base !== 'infinite-express') return 0;
+      const phase = phase64(f.time), part = photoPart(f.info);
       let box, kind;
-      if (name === 'violet-horizon') {
+      if (base === 'violet-horizon') {
         box = [0, 0, 1, 1]; kind = 1;
-      } else if (name === 'neon-district') {
+      } else if (base === 'neon-district') {
         box = [0, 0, 1, 1]; kind = 2;
-      } else if (name === 'paradise') {
+      } else if (base === 'paradise') {
         box = [0, 0, 1, 1]; kind = 3;
-      } else if (name === 'midnight-video-club') {
+      } else if (base === 'midnight-video-club') {
         box = [0, 0, 1, 1]; kind = 4;
-      } else if (name === 'city') {
+      } else if (base === 'city') {
         box = [0, 0, 1, 1]; kind = 5;
+      } else if (base === 'infinite-express') {
+        box = [0, 0, 1, 1]; kind = 6;
       } else {
         return 0;
       }
@@ -1799,8 +1880,10 @@
       const left = px + box[0]*pw, right = px + box[2]*pw, top = py + box[1]*ph, bottom = py + box[3]*ph;
       if (right <= 0 || left >= f.width || bottom <= 0 || top >= f.height) return 0;
       const intensity = {day: 1, dawn: .60, dusk: .71, night: .19}[part];
+      const m = (f.live && f.live.mood) || null;
       program('photo-details', () => kit.program(gl, PHOTO_DETAILS_FS, CRAFT_VS)).use()
         .f2('uRes',f.width,f.height).f4('uPic',px,py,pw,ph).f4('uDetail',kind,phase,intensity,0)
+        .f4('uMood', m ? m.pcHeat : 0, m ? m.celebrate : 0, m && m.panic ? 1 : 0, 0)
         .f4('uBox',(left+right)/f.width-1,1-(top+bottom)/f.height,(right-left)/f.width,(bottom-top)/f.height);
       attrib(shared.buffer,0,2,0,0);
       kit.draw(gl);

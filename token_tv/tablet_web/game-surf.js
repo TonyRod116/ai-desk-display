@@ -3282,12 +3282,34 @@
       }
       // Subtle backlit golden spray droplets hanging near the curling wave crest
       const lipY = Math.min(LIM - 12, hor + 26);
-      for (let k = 0; k < 5; k++) {
+      const sprayN = (s.boostGlow > 0 || (s.mood && s.mood.celebrate > 0.05)) ? 12 : 5;
+      for (let k = 0; k < sprayN; k++) {
         const sp = Math.sin(ht * 0.22 + k * 1.9);
-        if (sp > 0.55) {
+        if (sp > (s.boostGlow > 0 ? 0.15 : 0.55)) {
           const lx = Math.round(36 + ((k * 31 + Math.floor(ht * 0.45)) % 128));
-          const ly = lipY + Math.round(Math.sin(ht * 0.11 + k) * 5);
-          if (ly > hor && ly < LIM - 4) put(fb, lx, ly, hexPack('#eefcff'));
+          const ly = lipY + Math.round(Math.sin(ht * 0.11 + k) * 6);
+          if (ly > hor && ly < LIM - 4) put(fb, lx, ly, (s.mood && s.mood.celebrate > 0.05 && (k & 1)) ? hexPack('#ffe87a') : hexPack('#eefcff'));
+        }
+      }
+      // Rare Event: Synchronized twin leaping dolphins arcing through the sunlit wave crest!
+      const dCycle = (ht * 0.033) % 42;
+      if (dCycle < 3.6 || s.dolphinBurst > 0) {
+        const du = s.dolphinBurst > 0 ? clamp(1 - s.dolphinBurst / 2.2, 0, 1) : (dCycle / 3.6);
+        for (let k = 0; k < 2; k++) {
+          const u = clamp(du * 1.18 - k * 0.18, 0, 1);
+          if (u > 0.04 && u < 0.96) {
+            const dx = Math.round(18 + u * 64 - k * 9);
+            const dy = Math.round(hor + 16 - Math.sin(u * Math.PI) * 16 + k * 3);
+            if (dy > 6 && dy < LIM - 6) {
+              const body = hexPack('#2d6e96'), hi = hexPack('#94e4f4'), belly = hexPack('#dff8ff');
+              put(fb, dx, dy, body); put(fb, dx + 1, dy, body); put(fb, dx + 2, dy, body); put(fb, dx + 3, dy, body); put(fb, dx + 4, dy + 1, body);
+              put(fb, dx + 1, dy - 1, hi); put(fb, dx + 2, dy - 1, hi);
+              put(fb, dx + 2, dy - 2, body); // dorsal fin
+              put(fb, dx + 1, dy + 1, belly); put(fb, dx + 2, dy + 1, belly);
+              put(fb, dx - 1, dy + 1, body); put(fb, dx - 2, dy + 2, body); // tail fluke
+              if (u < 0.14 || u > 0.86) { put(fb, dx + 2, hor + 15, belly); put(fb, dx - 1, hor + 16, hi); }
+            }
+          }
         }
       }
     }
@@ -3368,6 +3390,9 @@
       if (!s) return;
       s.world.step();
       s.stepAt = now();
+      if (s.boostGlow > 0) s.boostGlow = Math.max(0, s.boostGlow - (dt || STEP));
+      if (s.dolphinBurst > 0) s.dolphinBurst = Math.max(0, s.dolphinBurst - (dt || STEP));
+      s.mood = typeof api.mood === 'function' ? api.mood() : null;
       const target = dockFor(viewBottom(api));
       s.dock += clamp(target - s.dock, -0.06, 0.06);                               // the darkening behind the clock eases in and out with the dock
     },
@@ -3380,7 +3405,12 @@
       renderFrame(s);
       g.putImageData(s.img, 0, 0);
     },
-    poke(api, x, y) { if (this.s) this.s.world.poke(x, y); },
+    poke(api, x, y) {
+      if (!this.s) return;
+      this.s.boostGlow = 1.8;
+      if (y < 140 && x < 105) this.s.dolphinBurst = 2.2;
+      this.s.world.poke(x, y);
+    },
   };
 
   const logic = {

@@ -228,6 +228,9 @@
         info.live = live;
       }
     }
+    if (!info.live && liveApi && /^infinite-express(?:-(?:dawn|day|dusk|night))?$/.test(info.name)) {
+      info.live = { details: true };
+    }
     return info;
   }
 
@@ -862,6 +865,9 @@
         lf.on = this.liveOn(); lf.cfg = lf.on ? this.info.live : null; lf.q = level <= 1 ? 1 : 0;
         lf.pokes = this.bank ? this.bank.list(this.pokeNow()) : NO_POKES;
         lf.readings = s.readings; lf.readingsAge = s.readings ? t0 - s.readingsAt : Infinity;          // the quota for the effects that carry data (the lamps)
+        lf.mood = s.readMood ? s.readMood(dt) : null;
+        lf.pointer = s.pointer;
+        if (s.applyParallax) s.applyParallax();
         this.renderer.draw({
           tex: this.textures.length ? this.textures[this.cur] : null, texPrev: this.def.history && this.textures.length > 1 ? this.textures[this.cur ^ 1] : null,
           mediaW: this.texMeta.w, mediaH: this.texMeta.h, texW: this.texMeta.texW, texH: this.texMeta.texH, uvScale: this.texMeta.uvScale,
@@ -1091,6 +1097,27 @@
       slots: [], current: null, pending: null, outgoing: null,
       area: null, motion: true, live: true, quality: fx.quality || 'auto', level: 0, cssOnly: false, paused: false, hidden: false, destroyed: false,
       dpr: 1, raf: 0, base: readBase(container), tuning: opts.tuning || {}, gpu: '', errorText: '', notes: [], lastSig: '', gestures: [], timers: [], readings: null, readingsAt: 0,
+      moodTracker: { prev: {}, celebrate: 0 },
+      pointer: { nx: 0, ny: 0, active: false, at: 0 }, parallax: { x: 0, y: 0 },
+      readMood(dt) {
+        const tg = global.TabletGames;
+        if (tg && typeof tg.computeMood === 'function') return tg.computeMood(this.readings, this.moodTracker, dt || 0);
+        return { pcHeat: 0, minQuota: null, panic: false, low: { codex: false, claude: false, gemini: false }, empty: { codex: false, claude: false, gemini: false }, celebrate: 0, celebrateTimer: 0 };
+      },
+      applyParallax() {
+        const doc = container && container.ownerDocument;
+        const desktop = !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('desktop-view'));
+        if (this.pointer.active && nowMs() - this.pointer.at > 2400) this.pointer.active = false;
+        const tx = desktop && this.motion && this.pointer.active ? clamp(-this.pointer.nx * 3.6, -4, 4) : 0;
+        const ty = desktop && this.motion && this.pointer.active ? clamp(-this.pointer.ny * 3.0, -3.5, 3.5) : 0;
+        this.parallax.x += (tx - this.parallax.x) * 0.14;
+        this.parallax.y += (ty - this.parallax.y) * 0.14;
+        if (desktop && this.motion && (Math.abs(this.parallax.x) > 0.04 || Math.abs(this.parallax.y) > 0.04)) {
+          root.style.transform = `scale(1.024) translate3d(${this.parallax.x.toFixed(2)}px, ${this.parallax.y.toFixed(2)}px, 0)`;
+        } else if (root.style.transform) {
+          root.style.transform = '';
+        }
+      },
       running() { return !this.paused && !this.hidden && !this.destroyed; },
       low() { return LEVELS[this.level].low; },
       scale() { return Math.min(this.dpr, LEVELS[this.level].dprCap); },
@@ -1231,6 +1258,22 @@
         return this.current.poke(x - left, y - top);
       },
 
+      setPointer(x, y) {
+        if (this.destroyed || !finite(x) || !finite(y)) { this.pointer.active = false; return; }
+        let left = 0, top = 0, w = 1, h = 1;
+        try {
+          const r = container.getBoundingClientRect();
+          left = finite(r.left) ? r.left : 0; top = finite(r.top) ? r.top : 0;
+          w = Math.max(1, finite(r.width) ? r.width : (container.clientWidth || 1));
+          h = Math.max(1, finite(r.height) ? r.height : (container.clientHeight || 1));
+        } catch (_) { /* no layout */ }
+        this.pointer.nx = clamp(((x - left) / w) * 2 - 1, -1, 1);
+        this.pointer.ny = clamp(((y - top) / h) * 2 - 1, -1, 1);
+        this.pointer.active = true;
+        this.pointer.at = nowMs();
+        this.applyParallax();
+      },
+
       setQuality(q) {
         const next = fx.quality || (q === 'high' || q === 'low' ? q : 'auto');
         if (next === this.quality) return;
@@ -1369,6 +1412,7 @@
       setLive: (on) => stage.setLive(on),
       setReadings: (latest) => stage.setReadings(latest),
       poke: (x, y) => stage.poke(x, y),
+      setPointer: (x, y) => stage.setPointer(x, y),
       setQuality: (q) => stage.setQuality(q),
       pause: () => stage.pause(),
       resume: () => stage.resume(),

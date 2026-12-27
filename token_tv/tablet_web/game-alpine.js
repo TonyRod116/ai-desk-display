@@ -138,9 +138,9 @@
         { x: 184, y: 50, sp: 1.7, kind: 'cloud_b' },
       ];
       const skiers = [
-        { u: 0.14, sp: 0.082, jump: 0, tumble: 0, kind: 'skier', lastX: 160 },
-        { u: 0.56, sp: 0.070, jump: 0, tumble: 0, kind: 'boarder', lastX: 140 },
-        { u: 0.84, sp: 0.066, jump: 0, tumble: 0, kind: 'skier', lastX: 150 },
+        { u: 0.14, sp: 0.082, jump: 0, flip: 0, tumble: 0, kind: 'skier', lastX: 160 },
+        { u: 0.56, sp: 0.070, jump: 0, flip: 0, tumble: 0, kind: 'boarder', lastX: 140 },
+        { u: 0.84, sp: 0.066, jump: 0, flip: 0, tumble: 0, kind: 'skier', lastX: 150 },
       ];
 
       api._s = {
@@ -155,7 +155,7 @@
         powder: [],
         pineDust: [],
         sparks: [],
-        gondola: { u: 0.34, dir: 1, swing: 0, swingVel: 0, flash: 0 },
+        gondola: { u: 0.34, dir: 1, swing: 0, swingVel: 0, flash: 0, brake: 0 },
         gondola2: { u: 0.84, dir: -1 },
         dog: { x: 112, y: 252, dir: 1, bound: 0, greet: 0 },
         hiker: { x: 148, y: 244, dir: 1 },
@@ -163,6 +163,9 @@
         eagle: { active: true, x: 34, y: 38, vx: 11, nextAt: 0 },
         hearthBoost: 0,
         alpenglowBoost: 0,
+        // Rare WOW events: Shy Mini-Yeti peeking from pines + Alpine Summit Fireworks!
+        yeti: { active: false, phase: 0, nextAt: 32 + r() * 26 },
+        fireworks: [],
       };
     },
 
@@ -173,8 +176,10 @@
       const wObj = typeof api.weather === 'function' ? api.weather() : null;
       const snowBoost = wObj && (wObj.kind === 'snow' || wObj.kind === 'storm') ? 1.8 : 1.0;
 
-      // Twin aerial gondolas gliding into & out of the red Swiss station portal!
-      s.gondola.u += s.gondola.dir * 0.044 * dt;
+      // Twin aerial gondolas gliding into & out of the red Swiss station portal (pauses & sways on brake tap!)
+      if (s.gondola.brake > 0) s.gondola.brake = Math.max(0, s.gondola.brake - dt);
+      const gSpeed = s.gondola.brake > 0 ? 0.008 : 0.044;
+      s.gondola.u += s.gondola.dir * gSpeed * dt;
       if (s.gondola.u >= 0.99) { s.gondola.u = 0.99; s.gondola.dir = -1; }
       if (s.gondola.u <= 0.04) { s.gondola.u = 0.04; s.gondola.dir = 1; }
       s.gondola2.u += s.gondola2.dir * 0.044 * dt;
@@ -195,10 +200,14 @@
           continue;
         }
         sk.u += sk.sp * dt;
-        if (sk.u > 1.02) { sk.u = 0.0; sk.jump = 0; }
-        if (sk.jump > 0) sk.jump = Math.max(0, sk.jump - dt);
-        else if (Math.abs(sk.u - 0.46) < 0.012 && r() < 0.28) sk.jump = 0.65;
-        else if (Math.abs(sk.u - 0.72) < 0.008 && r() < 0.08) {
+        if (sk.u > 1.02) { sk.u = 0.0; sk.jump = 0; sk.flip = 0; }
+        if (sk.jump > 0) {
+          sk.jump = Math.max(0, sk.jump - dt);
+          if (sk.flip > 0) sk.flip = Math.max(0, sk.flip - dt);
+        } else if (Math.abs(sk.u - 0.46) < 0.012 && r() < 0.34) {
+          sk.jump = 0.78;
+          sk.flip = r() < 0.55 ? 0.78 : 0; // pro freestyle backflip!
+        } else if (Math.abs(sk.u - 0.72) < 0.008 && r() < 0.08) {
           sk.tumble = 1.6;
           const pos = pistePos(sk.u);
           for (let k = 0; k < 6; k++) {
@@ -276,6 +285,27 @@
       }
       s.hearthBoost = Math.max(0, s.hearthBoost - dt * 0.7);
       s.alpenglowBoost = Math.max(0, s.alpenglowBoost - dt * 0.6);
+
+      // Rare Event: Shy Mini-Yeti peeking out from behind snow-laden pines!
+      if (!s.yeti.active) {
+        s.yeti.nextAt -= dt;
+        if (s.yeti.nextAt <= 0) { s.yeti.active = true; s.yeti.phase = 0; s.yeti.nextAt = 42 + r() * 28; }
+      } else {
+        s.yeti.phase += dt;
+        if (s.yeti.phase >= 3.4) s.yeti.active = false;
+      }
+
+      // Quota reset celebration launches Alpine summit fireworks behind Matterhorn!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      if (mood && mood.celebrate > 0.05 && r() < 0.08 && s.fireworks.length < 5) {
+        const fx = 55 + r() * 155, fy = 18 + r() * 44;
+        const col = ['#FFE26A', '#62F4FF', '#FF78B4', '#72FFA8'][Math.floor(r() * 4)];
+        s.fireworks.push({ x: fx, y: fy, age: 0, col });
+      }
+      for (let i = s.fireworks.length - 1; i >= 0; i--) {
+        s.fireworks[i].age += dt;
+        if (s.fireworks[i].age > 1.25) s.fireworks.splice(i, 1);
+      }
     },
 
     poke(api, x, y) {
@@ -289,9 +319,10 @@
       };
 
       if (Math.hypot(x - gp.x, y - (gp.y + 8)) < 24) {
-        s.gondola.flash = 1.0; s.gondola.swingVel = 5.0;
+        s.gondola.flash = 1.0; s.gondola.swingVel = 5.4; s.gondola.brake = 1.6;
         burst(gp.x, gp.y + 8, '#FFE678', 7);
       } else if (x < 46 && y >= 215 && y <= 345) {
+        s.yeti.active = true; s.yeti.phase = 0;
         for (let i = 0; i < 12; i++) {
           s.pineDust.push({ x: 8 + (i % 6) * 6, y: y - 10 + (i % 4) * 5, vx: (i % 2 === 0 ? -1 : 1) * (6 + i), vy: -8 - (i % 5) * 3, life: 0.9 });
         }
@@ -300,12 +331,18 @@
         s.eagle.x = x < W / 2 ? 12 : W - 12;
         s.eagle.vx = x < W / 2 ? 18 : -18;
         s.alpenglowBoost = 1.0;
+        // Playful Matterhorn summit snow puff + sky firework!
+        for (let k = 0; k < 10; k++) {
+          s.powder.push({ x: 132 + (k - 5) * 3, y: 56 + (k % 3) * 4, vx: (k - 5) * 3.5, vy: 8 + (k % 4) * 4, life: 0.9 });
+        }
+        s.fireworks.push({ x: clamp(x, 38, 228), y: clamp(y, 16, 62), age: 0, col: '#FFE47A' });
         burst(x, y, '#FFD894', 6);
       } else if (x >= 180 && y >= 195 && y <= 290) {
         s.hearthBoost = 1.2;
         burst(218, 250, '#FFAE4C', 7);
       } else {
-        s.skiers[0].jump = 0.9;
+        s.skiers[0].jump = 0.85;
+        s.skiers[0].flip = 0.85;
         s.dog.bound = 0.8;
         burst(x, y, '#A6F0FF', 6);
       }
@@ -376,6 +413,18 @@
       if (s.eagle.active) {
         drawSprite(api, g, (Math.floor(t * 4.5) & 1) ? 'eagle_1' : 'eagle_0', s.eagle.x, s.eagle.y, s.eagle.vx < 0, 0.85);
       }
+      // Alpine summit fireworks bursting cleanly behind Matterhorn silhouette!
+      for (const fw of s.fireworks) {
+        const u = clamp(fw.age / 1.25, 0, 1);
+        const rad = 4 + u * 22;
+        g.globalAlpha = (1 - u) * 0.92;
+        g.fillStyle = fw.col;
+        for (let k = 0; k < 10; k++) {
+          const ang = (k / 10) * Math.PI * 2 + u * 0.5;
+          g.fillRect(Math.round(fw.x + Math.cos(ang) * rad), Math.round(fw.y + Math.sin(ang) * rad + u * u * 6), 2, 2);
+        }
+      }
+      g.globalAlpha = 1;
 
       // 3. REAL MATTERHORN MOUNTAIN SILHOUETTE OCCLUDER + Pass 3: Dawn/Dusk rose-gold alpenglow kiss on high ridge!
       if (drewAtlas) {
@@ -520,7 +569,35 @@
           : sk.jump > 0.08 ? 'skier_jump'
           : sk.kind === 'boarder' ? 'boarder_0'
           : goingRight ? 'skier_r' : 'skier_l';
-        drawSprite(api, g, spName, pos.x, pos.y - jumpLift, sk.kind === 'boarder' && !goingRight, sc);
+        if (sk.flip > 0.05 && typeof g.rotate === 'function') {
+          g.save();
+          g.translate(Math.round(pos.x), Math.round(pos.y - jumpLift));
+          g.rotate(-((1 - sk.flip / 0.85) * Math.PI * 2));
+          drawSprite(api, g, spName, 0, 0, sk.kind === 'boarder' && !goingRight, sc);
+          g.restore();
+        } else {
+          drawSprite(api, g, spName, pos.x, pos.y - jumpLift, sk.kind === 'boarder' && !goingRight, sc);
+        }
+      }
+      // Night aurora tint softly reflected onto the snowy ski slope!
+      if (ph.night > 0.3) {
+        g.globalAlpha = (ph.night - 0.3) * 0.14;
+        g.fillStyle = '#48F4B4';
+        g.fillRect(118, 168, 56, 42);
+        g.globalAlpha = 1;
+      }
+      // Rare Event: Shy Mini-Yeti peeking out from behind snow-laden pine trees on the left!
+      if (s.yeti.active) {
+        const peek = Math.sin(clamp(s.yeti.phase / 3.4, 0, 1) * Math.PI);
+        const yx = Math.round(14 + peek * 14);
+        const yy = 248;
+        g.fillStyle = '#DCEEFF'; g.fillRect(yx - 4, yy - 12, 8, 12); // fuzzy white body
+        g.fillStyle = '#FFFFFF'; g.fillRect(yx - 3, yy - 15, 6, 4);  // furry head
+        g.fillStyle = '#9EC2E0'; g.fillRect(yx - 2, yy - 14, 4, 2);  // face patch
+        g.fillStyle = '#182438'; g.fillRect(yx - 1, yy - 13, 1, 1); g.fillRect(yx + 1, yy - 13, 1, 1); // blinking eyes
+        if (peek > 0.65 && (Math.floor(t * 7) & 1)) {
+          g.fillStyle = '#FFFFFF'; g.fillRect(yx + 4, yy - 12, 2, 3); // cute waving paw!
+        }
       }
       g.fillStyle = '#F2FAFF';
       for (const p of s.powder) {

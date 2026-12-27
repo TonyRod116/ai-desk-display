@@ -93,3 +93,28 @@ test('the quality levels only lower, the CRT pass has no curvature and the shade
   assert.equal(games.gridStrength([4, 4], false), 1, 'integer 4x tablet displays keep the full grid');
   assert.equal(games.gridStrength([2.15, 2.15], false), 0, 'fractional scales disable aliasing grids');
 });
+
+test('computeMood tracks PC heat, low-quota panic, and reset celebrations without ever faking unknown as zero', () => {
+  const tracker = { prev: {}, celebrate: 0 };
+  const emptyMood = games.computeMood(null, tracker, 0);
+  assert.equal(emptyMood.minQuota, null);
+  assert.equal(emptyMood.panic, false);
+  assert.equal(emptyMood.pcHeat, 0);
+  const lowMood = games.computeMood({
+    cpu_percent: 88, gpus: [{ temp_c: 82 }],
+    quota_connected: true,
+    providers: { claude: { weekly: { remaining: 10 } }, codex: { weekly: { remaining: 60 } } },
+  }, tracker, 0.1);
+  assert.ok(lowMood.pcHeat > 0.6, 'high CPU/GPU triggers pcHeat');
+  assert.equal(lowMood.minQuota, 10);
+  assert.equal(lowMood.panic, true);
+  assert.equal(lowMood.low.claude, true);
+  assert.equal(lowMood.celebrate, 0);
+  const resetMood = games.computeMood({
+    cpu_percent: 20, gpus: [{ temp_c: 45 }],
+    quota_connected: true,
+    providers: { claude: { weekly: { remaining: 100 } }, codex: { weekly: { remaining: 60 } } },
+  }, tracker, 0.1);
+  assert.equal(resetMood.panic, false);
+  assert.ok(resetMood.celebrate > 0.9, 'jumping from 10% to 100% triggers 6 s reset celebration');
+});

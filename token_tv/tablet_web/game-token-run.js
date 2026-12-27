@@ -881,7 +881,7 @@
       const lib = api.json && api.atlas ? readAtlas(api.json) : null;
       const anchor = anchorsFor(viewBottom(api));
       const s = { world, lib, atlas: api.atlas || null, sheet: api.atlas || null, list: [], lampGlow: lib ? makeLampGlow() : null, proj: makeProjection(), palKey: '', pal: null, tintKey: '',
-        anchor, geo: geometry(anchor.horizon, anchor.carRow), stepAt: 0 };
+        anchor, geo: geometry(anchor.horizon, anchor.carRow), stepAt: 0, nitro: 0 };
       s.img = typeof ImageData === 'function' ? new ImageData(W, H) : null;
       s.buf = s.img ? new Uint32Array(s.img.data.buffer) : null;
       s.skyMap = makeSkyMap();
@@ -893,6 +893,7 @@
       const s = this.s;
       if (!s) return;
       s.world.step(dt);
+      if (s.nitro > 0) { s.nitro = Math.max(0, s.nitro - dt); s.world.step(dt * 0.45); }
       s.stepAt = now();
       s.anchor = easeAnchors(s.anchor, anchorsFor(viewBottom(api)));                       // a tap on the clock changes the visible rows: slide to the new layout over a few steps
     },
@@ -925,20 +926,60 @@
       }
       const px = Math.round(playerScreenX(world, geo));
       const py = Math.round(geo.carRow);
+      // Periodic Coastal Illuminated Tunnel & Overhead Highway Gantry Arches!
+      const tunnelCycle = tt % 52;
+      if (tunnelCycle > 36 && tunnelCycle < 45) {
+        const inT = Math.sin(clamp((tunnelCycle - 36) / 9, 0, 1) * Math.PI);
+        g.fillStyle = 'rgba(10, 14, 28, ' + (0.46 * inT).toFixed(2) + ')';
+        g.fillRect(0, 0, W, geo.horizon + 24);
+        // Rushing warm sodium overhead tunnel arches!
+        for (let ar = 0; ar < 4; ar++) {
+          const u = ((tt * 2.4 + ar * 0.25) % 1);
+          const ay = Math.round(geo.horizon - 2 - u * u * (geo.horizon - 8));
+          const span = Math.round(28 + u * u * 168);
+          g.fillStyle = 'rgba(255, 174, 72, ' + (0.55 * inT * u).toFixed(2) + ')';
+          g.fillRect(Math.round(CX - span / 2), ay, span, 2);
+          g.fillStyle = 'rgba(255, 240, 188, ' + (0.72 * inT * u).toFixed(2) + ')';
+          g.fillRect(Math.round(CX - span / 4), ay, Math.max(4, Math.round(span / 2)), 1);
+        }
+      } else {
+        // Rare Event: Distant coastal biplane cruising across horizon towing a tiny waving pixel banner!
+        const planeCycle = tt % 44;
+        if (planeCycle < 14) {
+          const bx = Math.round(-26 + (planeCycle / 14) * (W + 56));
+          const by = Math.max(12, Math.round(geo.horizon * 0.36 + Math.sin(tt * 2.4) * 2));
+          g.fillStyle = '#e8485a'; g.fillRect(bx, by, 6, 2); g.fillRect(bx + 2, by - 2, 2, 5);
+          g.fillStyle = '#b8cad8'; g.fillRect(bx - 4, by + 1, 4, 1); // tow cable
+          const wave = Math.round(Math.sin(tt * 9) * 1);
+          g.fillStyle = '#fff5dc'; g.fillRect(bx - 20, by - 1 + wave, 16, 4);
+          g.fillStyle = '#2482c8'; g.fillRect(bx - 18, by + wave, 12, 1);
+        }
+      }
+      // Twin electric-blue Nitro exhaust flames when poked or PC running hot!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      const nitroOn = s.nitro > 0 || (mood && mood.pcHeat > 0.45);
+      if (nitroOn) {
+        const fl = 5 + ((Math.floor(tt * 28)) % 5);
+        for (const dx of [-8, 6]) {
+          g.fillStyle = '#38d8ff'; g.fillRect(px + dx, py - 2, 3, fl);
+          g.fillStyle = '#ffffff'; g.fillRect(px + dx + 1, py - 2, 1, Math.max(2, fl - 2));
+        }
+      }
       g.fillStyle = 'rgba(255, 62, 92, ' + (0.16 + duskNight * 0.14).toFixed(2) + ')';
       g.fillRect(px - 14, py + 1, 28, 3);
       g.fillStyle = 'rgba(255, 194, 128, ' + (0.12 + duskNight * 0.10).toFixed(2) + ')';
       g.fillRect(px - 9, py + 4, 18, 2);
       // Subtle peripheral asphalt speed glints whipping past the road edges!
-      for (let sp = 0; sp < 4; sp++) {
-        const u = ((tt * 3.8 + sp * 0.25) % 1);
+      const spCount = nitroOn ? 8 : 4;
+      for (let sp = 0; sp < spCount; sp++) {
+        const u = ((tt * (nitroOn ? 6.2 : 3.8) + sp * (1 / spCount)) % 1);
         const sy = Math.round(geo.horizon + 10 + u * u * (H - geo.horizon - 16));
         const sx = (sp & 1) ? Math.round(W - 6 - (1 - u) * 26) : Math.round(4 + (1 - u) * 26);
-        g.fillStyle = 'rgba(255, 236, 198, ' + (0.28 * u).toFixed(2) + ')';
-        g.fillRect(sx, sy, 2, 1);
+        g.fillStyle = nitroOn ? ('rgba(136, 236, 255, ' + (0.42 * u).toFixed(2) + ')') : ('rgba(255, 236, 198, ' + (0.28 * u).toFixed(2) + ')');
+        g.fillRect(sx, sy, 2, nitroOn ? 3 : 1);
       }
     },
-    poke(api, x, y) { if (this.s) this.s.world.poke(x, y, this.s.geo.horizon); },
+    poke(api, x, y) { if (this.s) { this.s.nitro = 2.4; this.s.world.poke(x, y, this.s.geo.horizon); } },
   };
 
   const logic = {

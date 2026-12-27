@@ -631,9 +631,19 @@
       const cloudPoses = api.atlas ? readCloudPoseGrid(api.json, frame, api.atlas) : null;
       this.s = { world, image, pixels: image ? new Uint32Array(image.data.buffer) : null,
         surface, surfaceContext: surface && surface.getContext('2d'), cloudArt: cloudPoses ? null : makeCloudArt(), cloudPoses, frame, poses, poseBounds, legacyTop,
-        enemyPoses: api.atlas ? readEnemyPoseGrid(api.json, frame, api.atlas) : null, atlas: api.atlas || null };
+        enemyPoses: api.atlas ? readEnemyPoseGrid(api.json, frame, api.atlas) : null, atlas: api.atlas || null,
+        missiles: [], rollFx: 0 };
     },
-    step(api, dt) { if (this.s) stepWorld(this.s.world, dt); },
+    step(api, dt) {
+      if (!this.s) return;
+      stepWorld(this.s.world, dt);
+      const s = this.s;
+      if (s.rollFx > 0) s.rollFx = Math.max(0, s.rollFx - dt);
+      for (let i = s.missiles.length - 1; i >= 0; i--) {
+        s.missiles[i].age += dt;
+        if (s.missiles[i].age > 1.25) s.missiles.splice(i, 1);
+      }
+    },
     draw(api, g) {
       const s = this.s;
       if (!s || !s.pixels) return;
@@ -654,6 +664,30 @@
       } else g.putImageData(s.image, 0, -OVERSCAN);
       drawClouds(g, s, clouds, camera, ceiling);
       drawGroundFeatures(g, s, world, geo, camera);
+      // Dynamic rotating biome wash over terrain: 0=Farmland, 1=Red Desert Canyon, 2=Deep Ocean + Carrier, 3=Golden Sunset Coast!
+      const biomePhase = (world.time / 75) % 4;
+      const biomeIdx = Math.floor(biomePhase);
+      const biomeBlend = Math.sin((biomePhase - biomeIdx) * Math.PI);
+      const hy = Math.max(0, Math.round(camera.horizon));
+      if (biomeIdx === 1 && biomeBlend > 0.08) {
+        g.fillStyle = 'rgba(196, 94, 42, ' + (0.28 * biomeBlend).toFixed(3) + ')';
+        g.fillRect(0, hy, W, H - hy + OVERSCAN);
+      } else if (biomeIdx === 2 && biomeBlend > 0.08) {
+        g.fillStyle = 'rgba(18, 76, 152, ' + (0.36 * biomeBlend).toFixed(3) + ')';
+        g.fillRect(0, hy, W, H - hy + OVERSCAN);
+        // Distant pixel aircraft carrier cruising across the ocean horizon!
+        const cx = Math.round(40 + ((world.time * 4) % 120)), cy = hy + 18;
+        g.fillStyle = 'rgba(216, 240, 255, ' + (0.55 * biomeBlend).toFixed(2) + ')';
+        g.fillRect(cx - 14, cy + 3, 28, 1); // wake
+        g.fillStyle = 'rgba(54, 68, 86, ' + (0.85 * biomeBlend).toFixed(2) + ')';
+        g.fillRect(cx - 11, cy, 22, 3);
+        g.fillRect(cx + 4, cy - 3, 4, 3); // carrier tower
+      } else if (biomeIdx === 3 && biomeBlend > 0.08) {
+        g.fillStyle = 'rgba(220, 128, 66, ' + (0.20 * biomeBlend).toFixed(3) + ')';
+        g.fillRect(0, 0, W, hy);
+        g.fillStyle = 'rgba(138, 74, 48, ' + (0.22 * biomeBlend).toFixed(3) + ')';
+        g.fillRect(0, hy, W, H - hy + OVERSCAN);
+      }
       // Blue Lightning Pass 3: subtle crisp atmospheric horizon glow band
       g.fillStyle = 'rgba(204, 236, 255, 0.10)';
       g.fillRect(0, Math.max(0, Math.round(camera.horizon) - 2), W, 4);
@@ -685,10 +719,49 @@
         }
       }
       for (const shot of shots) drawShot(g, shot);
+      // Interactive Twin Homing Missiles + retro mid-air detonation!
+      if (s.missiles && s.missiles.length) {
+        for (const m of s.missiles) {
+          const u = clamp(m.age / 0.85, 0, 1);
+          const tx = 100 + m.tx * 34;
+          const ty = Math.max(24, camera.horizon + 8);
+          if (m.age < 0.85) {
+            const mx = Math.round(lerp(m.sx, tx, u));
+            const my = Math.round(lerp(m.sy, ty, u));
+            // White smoke contrail + bright missile head
+            g.fillStyle = 'rgba(232, 244, 255, ' + (0.65 * (1 - u * 0.4)).toFixed(2) + ')';
+            g.fillRect(mx, my + 2, 2, Math.max(3, Math.round(10 * (1 - u * 0.5))));
+            g.fillStyle = '#FFE478';
+            g.fillRect(mx, my, 2, 2);
+          } else {
+            const bu = (m.age - 0.85) / 0.40;
+            const br = Math.round(4 + bu * 14);
+            g.fillStyle = bu < 0.45 ? '#FFF4A8' : '#FF7836';
+            g.fillRect(Math.round(tx - br / 2), Math.round(ty - br / 2), br, br);
+            g.fillStyle = '#FFFFFF';
+            g.fillRect(Math.round(tx - 2), Math.round(ty - 2), 4, 4);
+          }
+        }
+      }
+      // PC Heat / Afterburner crisp peripheral Mach speed lines!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      const turbo = world.boost > 0 || (mood && mood.pcHeat > 0.38);
+      if (turbo) {
+        g.fillStyle = 'rgba(182, 236, 255, 0.34)';
+        for (let k = 0; k < 6; k++) {
+          const sp = ((world.time * 6.5 + k * 0.17) % 1);
+          const lx = (k & 1) ? W - 2 - Math.round((1 - sp) * 18) : Math.round((1 - sp) * 18);
+          const ly = Math.round(24 + ((k * 43 + world.time * 90) % (geo.bottom - 44)));
+          g.fillRect(lx, ly, 2, 10);
+        }
+      }
       g.restore();
       // Old atlases use a restrained pitch adaptation. Evidence-mapped pose
       // families use their own anchors and are never deformed.
       g.save(); g.translate(Math.round(player.x), Math.round(player.y));
+      if (s.rollFx > 0 && typeof g.rotate === 'function') {
+        g.rotate(Math.sin((s.rollFx / 0.75) * Math.PI * 2) * 0.38);
+      }
       const planeScale = geo.planeScale || 1;
       g.imageSmoothingEnabled = false;
       g.scale(planeScale, planeScale * (s.poses ? 1 : 1 + player.pitch * .12));
@@ -714,10 +787,10 @@
             g.fillStyle = '#ffb436'; g.fillRect(dx, 3, 2, flame);
             g.fillStyle = '#fff6d8'; g.fillRect(dx, 3, 2, Math.max(1, flame - 2));
           }
-        } else if (world.boost > 0) {
-          const bPulse = 3 + ((world.time * 14) | 0) % 3;
-          g.fillStyle = 'rgba(255, 196, 86, 0.72)'; g.fillRect(-4, 5, 2, bPulse); g.fillRect(3, 5, 2, bPulse);
-          g.fillStyle = 'rgba(255, 252, 232, 0.88)'; g.fillRect(-4, 5, 2, Math.max(1, bPulse - 2)); g.fillRect(3, 5, 2, Math.max(1, bPulse - 2));
+        } else if (turbo) {
+          const bPulse = 4 + ((world.time * 16) | 0) % 4;
+          g.fillStyle = 'rgba(72, 214, 255, 0.78)'; g.fillRect(-4, 5, 2, bPulse + 2); g.fillRect(3, 5, 2, bPulse + 2);
+          g.fillStyle = 'rgba(255, 252, 232, 0.90)'; g.fillRect(-4, 5, 2, Math.max(1, bPulse - 1)); g.fillRect(3, 5, 2, Math.max(1, bPulse - 1));
         }
       } else {
         g.fillStyle = '#113080'; g.fillRect(-20, 0, 40, 3);
@@ -725,7 +798,18 @@
       }
       g.restore();
     },
-    poke(api, x, y) { if (this.s && finite(x) && finite(y)) this.s.world.boost = 3; },
+    poke(api, x, y) {
+      if (!this.s || !finite(x) || !finite(y)) return;
+      this.s.world.boost = 3;
+      this.s.rollFx = 0.75;
+      const geo = layout(api && api.view && api.view.bottom, this.s.poseBounds);
+      const pl = aircraft(this.s.world.time, geo, this.s.world.seed);
+      const tx = clamp((x - 100) / 50, -1.4, 1.4);
+      if (this.s.missiles.length < 6) {
+        this.s.missiles.push({ sx: pl.x - 14, sy: pl.y - 4, tx: tx - 0.15, age: 0 });
+        this.s.missiles.push({ sx: pl.x + 14, sy: pl.y - 4, tx: tx + 0.15, age: 0 });
+      }
+    },
   };
 
   const logic = { W, H, STEP, CYCLE, HIT, SHOT, EXPLOSION, LIFE, MISSIONS, layout, aircraft, cameraAt, enemyAt, shotAt, makeWorld, stepWorld, terrainAt, terrainAtDistance, projectGround, groundFeatures, cloudCeiling, cloudFeatures, paintBackdrop, readAtlas, readPoseGrid, readEnemyPoseGrid, readCloudPoseGrid, enemyPose, poseEnvelope, aircraftLayers, rung, scene };

@@ -2399,6 +2399,15 @@
             g.fillStyle = (dm & 1) ? 'rgba(255, 236, 186, 0.24)' : 'rgba(180, 232, 255, 0.22)';
             g.fillRect(dx, dy, 1, 1);
           }
+          // Maxi WOW: Cheerful Gemini 4-point sparkle mascot bouncing ringside in the crowd!
+          const excited = (m.crowd && m.crowd.mood !== 'idle') || (s.pokeRing && s.pokeRing.t > 0);
+          const hop = Math.round(Math.abs(Math.sin(stp * (excited ? 0.34 : 0.13))) * (excited ? 7 : 3));
+          const gx = 100, gy = Math.max(36, feet - 44) - hop;
+          g.fillStyle = 'rgba(124, 210, 255, 0.30)'; g.fillRect(gx - 4, gy - 4, 9, 9);
+          g.fillStyle = '#92d8ff'; g.fillRect(gx, gy - 4, 1, 9); g.fillRect(gx - 4, gy, 9, 1);
+          g.fillStyle = '#d4b2ff'; g.fillRect(gx - 2, gy - 2, 5, 5);
+          g.fillStyle = '#ffffff'; g.fillRect(gx - 1, gy - 1, 3, 3);
+          g.fillStyle = '#141c30'; g.fillRect(gx - 1, gy, 1, 1); g.fillRect(gx + 1, gy, 1, 1);
         });
         if (m.dim > 0.02) { g.fillStyle = 'rgba(8,10,34,' + (0.55 * m.dim * 2) + ')'; g.fillRect(-4, -4, W + 8, H + 8); }
         safe('reflections', () => drawReflections(g, s, m, cam, feet));
@@ -2414,9 +2423,38 @@
           }
         });
         const order = m.f.slice().sort((a, b) => (a.state === 'attack') - (b.state === 'attack') || (b.state === 'kd') - (a.state === 'kd'));
-        safe('fighters', () => { for (const f of order) drawFighter(g, s, f, cam, feet); });
+        safe('fighters', () => {
+          for (const f of order) {
+            drawFighter(g, s, f, cam, feet);
+            // Classic arcade dizzy stars orbiting above any fighter critically low on match HP!
+            if (!s.cheap && f.hp > 0 && f.hp < 22 && f.state !== 'kd') {
+              const fx = Math.round(f.x - cam), fy = feet - 44;
+              for (let k = 0; k < 3; k++) {
+                const ang = (m.steps || 0) * 0.22 + k * 2.094;
+                const sx = Math.round(fx + Math.cos(ang) * 10);
+                const sy = Math.round(fy + Math.sin(ang) * 3);
+                g.fillStyle = (k & 1) ? '#ffe868' : '#ffffff';
+                g.fillRect(sx, sy, 2, 2);
+              }
+            }
+          }
+        });
         safe('projectiles', () => drawProjectiles(g, s, m, cam, feet));
-        safe('fx', () => { drawFx(g, s, m, cam, feet); drawSparks(g, s, m, cam, feet); });
+        safe('fx', () => {
+          drawFx(g, s, m, cam, feet); drawSparks(g, s, m, cam, feet);
+          // Interactive radial arcade impact ring when player clicks the arena!
+          if (s.pokeRing && s.pokeRing.t > 0) {
+            const u = 1 - s.pokeRing.t / 14;
+            const r = Math.round(5 + u * 24);
+            const rx = Math.round(s.pokeRing.x), ry = Math.round(s.pokeRing.y);
+            g.fillStyle = 'rgba(255, 232, 118, ' + ((1 - u) * 0.72).toFixed(2) + ')';
+            for (let k = 0; k < 12; k++) {
+              const a = (k / 12) * Math.PI * 2 + u;
+              g.fillRect(Math.round(rx + Math.cos(a) * r), Math.round(ry + Math.sin(a) * r), 2, 2);
+            }
+            s.pokeRing.t--;
+          }
+        });
         safe('stage-front', () => { if (st.def.front) st.def.front(g, s, m, cam, feet); });
         if (m.hitGlow && m.hitGlow.t > 0 && !s.cheap) glowAt(g, s, m.hitGlow.x - cam, feet - m.hitGlow.y, 34, 0.9 * m.hitGlow.t / 3, '255,255,255');
         g.restore();
@@ -2432,6 +2470,7 @@
       poke(api, x, y) {
         const s = this.s;
         if (!s) return;
+        s.pokeRing = { x, y, t: 14 };
         s.m.poke(x + Math.round(s.m.camX), s.feet - y);
       },
     };

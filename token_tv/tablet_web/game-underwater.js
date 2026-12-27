@@ -1071,6 +1071,8 @@
       octopus: { x: 230, y: 231, homeX: 230, homeY: 231, vx: 0, vy: 0, jet: 0, animPh: 0, inks: [] },
       jellies, fish, sardines, bubbles, bubbleRings: [], coins: [], vents, motes,
       ripples: [],
+      bioTrail: [],
+      chestSlam: 0,
       stats: { pokes: 0, breaths: 0, rings: 0, flashes: 0, chestOpens: 0, inks: 0, roomVisits: 0, roomInteractions: 0 },
     };
   }
@@ -1518,6 +1520,20 @@
       if (mo.x > W + 2) mo.x = -2; if (mo.y < 48) mo.y = 342; if (mo.y > 344) mo.y = 50;
     }
     for (let i = w.ripples.length - 1; i >= 0; i--) { w.ripples[i].age += dt; if (w.ripples[i].age > 3.5) w.ripples.splice(i, 1); }
+    if (w.bioTrail) {
+      for (let i = w.bioTrail.length - 1; i >= 0; i--) {
+        const bp = w.bioTrail[i];
+        bp.x += bp.vx * dt; bp.y += bp.vy * dt; bp.age += dt;
+        if (bp.age > 1.35) w.bioTrail.splice(i, 1);
+      }
+    }
+    if (w.chestSlam > 0) {
+      w.chestSlam = Math.max(0, w.chestSlam - dt);
+      if (w.chestSlam < 0.72 && w.chestSlam > 0.60 && w.chest.open > 0.2) {
+        w.chest.burst = 0; w.chest.open = 0.05; // cheeky octopus slams the chest shut!
+        startleOctopus(w);
+      }
+    }
   }
 
   function pokeWorld(w, x, y) {
@@ -1526,6 +1542,7 @@
     w.ripples.push({ x: cx, y: cy, age: 0 });
     if (Math.hypot(cx - CHEST.x, cy - CHEST.y) < 34) {
       triggerChest(w);
+      w.chestSlam = 1.65; // 1s after opening, cheeky octopus reaches over & slams the lid shut!
     } else if (Math.hypot(cx - w.octopus.x, cy - w.octopus.y) < 26) {
       startleOctopus(w);
     } else if (Math.hypot(cx - CLAM.x, cy - CLAM.y) < 26) {
@@ -1891,6 +1908,11 @@
       if (!drawAnimSprite(g, s, m.kind, frm, dir, m.x, m.y)) {
         if (m.kind === 'whale') drawWhale(g, m, w.t); else drawManta(g, m, w.t);
       }
+      // Subtle colossal overhead oceanic shadow cast downward through the water column!
+      g.fillStyle = 'rgba(4, 18, 34, 0.14)';
+      g.fillRect(Math.round(m.x - 32), Math.round(m.y + 14), 64, 52);
+      g.fillStyle = 'rgba(4, 18, 34, 0.08)';
+      g.fillRect(Math.round(m.x - 42), Math.round(m.y + 66), 84, 54);
     }
 
     // 4. Baked distant Atlantis archway, misty citadel & sunlit sand plate
@@ -1937,6 +1959,18 @@
     const ocFrm = phaseIdx(oc.animPh, 10);
     if (!drawAnimSprite(g, s, 'octo', ocFrm, '', oc.x, oc.y + Math.sin(w.t * 2.5) * 1.4)) {
       drawOctopus(g, oc, w.t);
+    }
+    // Cheeky Octopus Chest-Slam Gag: curving orange tentacle stretches down to slam the treasure chest shut!
+    if (w.chestSlam > 0.15 && w.chestSlam < 1.35) {
+      const reach = Math.sin(clamp((1.35 - w.chestSlam) / 1.2, 0, 1) * Math.PI);
+      const steps = 16;
+      for (let i = 0; i <= steps; i++) {
+        const u = (i / steps) * reach;
+        const tx = Math.round(lerp(oc.x - 4, CHEST.x + 2, u) + Math.sin(u * 5 + w.t * 10) * 3);
+        const ty = Math.round(lerp(oc.y + 4, CHEST.y - 6, u) - Math.sin(u * Math.PI) * 18);
+        g.fillStyle = (i & 1) ? '#f25c34' : '#c83a22';
+        g.fillRect(tx, ty, 3, 2);
+      }
     }
     if (w.dolphin.cooldown <= 0) {
       const dl = w.dolphin, df = phaseIdx(dl.animPh, 10), dd = dl.vx >= 0 ? 'r' : 'l';
@@ -2040,7 +2074,16 @@
       }
     }
 
-    // 13. Shimmering bubbles, rising Scuba Bubble Rings & bioluminescent touch ripples
+    // 13. Shimmering bubbles, rising Scuba Bubble Rings, interactive bioluminescent plankton trail & touch ripples
+    if (w.bioTrail && w.bioTrail.length) {
+      for (const bp of w.bioTrail) {
+        const fade = clamp(1 - bp.age / 1.35, 0, 1);
+        g.fillStyle = 'rgba(56, 248, 255, ' + (fade * 0.34).toFixed(3) + ')';
+        g.fillRect(Math.round(bp.x) - 1, Math.round(bp.y) - 1, 3, 3);
+        g.fillStyle = 'rgba(210, 255, 255, ' + (fade * 0.90).toFixed(3) + ')';
+        g.fillRect(Math.round(bp.x), Math.round(bp.y), 1, 1);
+      }
+    }
     for (const b of w.bubbles) drawBubble(g, b);
     for (const br of w.bubbleRings) drawBubbleRing(g, br);
     for (const rp of w.ripples) {
@@ -2096,6 +2139,26 @@
       if (!s) return;
       if (++s.clockTick % 120 === 0) s.phase = this.dbg.phase || phaseFromClock(this.dbg.now ? new Date(this.dbg.now) : new Date());
       const bottom = api && api.view && finite(api.view.bottom) ? api.view.bottom : H;
+      // Interactive bioluminescent plankton trail + gentle bait-ball scatter around mouse cursor!
+      const ptr = api && api.pointer;
+      if (ptr && ptr.active && ptr.ay > SURFACE_H - 12 && ptr.ay < SAND_Y + 12) {
+        const speed = Math.hypot(ptr.vx || 0, ptr.vy || 0);
+        if (speed > 0.35 && s.world.bioTrail.length < 44) {
+          for (let k = 0; k < 2; k++) {
+            s.world.bioTrail.push({
+              x: ptr.ax + (s.world.rnd() - 0.5) * 8,
+              y: ptr.ay + (s.world.rnd() - 0.5) * 8,
+              vx: (s.world.rnd() - 0.5) * 6,
+              vy: -4 - s.world.rnd() * 6,
+              age: 0,
+            });
+          }
+        }
+        for (const sd of s.world.sardines) {
+          const dx = sd.x - ptr.ax, dy = sd.y - ptr.ay, d = Math.hypot(dx, dy);
+          if (d > 1 && d < 32) { sd.vx += (dx / d) * 0.14; sd.vy += (dy / d) * 0.14; }
+        }
+      }
       stepWorld(s.world, dt || STEP, bottom);
     },
     draw(api, g) {

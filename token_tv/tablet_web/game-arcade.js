@@ -224,6 +224,59 @@
     drawCrtHud(g, c, t, pct);
   }
 
+  function drawPuzzle(g, c, t, combo, pct) {
+    const { x, y, w, h } = c;
+    g.fillStyle = '#0B0F22'; g.fillRect(x, y, w, h);
+    const cols = ['#42E6FF', '#FF68A8', '#FFE458', '#48F5A6', '#B478FF'];
+    // Stacked tetromino well at bottom
+    for (let row = 0; row < 3; row++) {
+      for (let col = 0; col < 7; col++) {
+        if (((row * 5 + col * 3) % 4) === 0 && row === 2) continue;
+        g.fillStyle = cols[(row + col) % cols.length];
+        g.fillRect(x + 2 + col * 4, y + h - 4 - row * 4, 3, 3);
+      }
+    }
+    // Falling active piece
+    const fx = x + 6 + (Math.floor(t * 0.9) % 5) * 4;
+    const fy = y + 3 + Math.floor(((t * 14) % 12));
+    g.fillStyle = combo > 0 ? '#FFFFFF' : '#58F6FF';
+    g.fillRect(fx, fy, 6, 3); g.fillRect(fx + 3, fy - 3, 3, 3);
+    drawCrtHud(g, c, t, pct);
+  }
+
+  function drawContinueScreen(g, c, t) {
+    const { x, y, w, h } = c;
+    g.fillStyle = '#090F2A'; g.fillRect(x, y, w, h);
+    g.fillStyle = '#162862'; g.fillRect(x + 1, y + 1, w - 2, h - 2);
+    // Flashing arcade "CONTINUE?" bar + ticking 9..0 countdown pixel digit!
+    if ((Math.floor(t * 3.5) & 1) === 0) {
+      g.fillStyle = '#FF5868';
+      g.fillRect(x + 4, y + 4, w - 8, 3);
+      g.fillStyle = '#FFE46B';
+      g.fillRect(x + 6, y + 5, w - 12, 1);
+    }
+    const sec = 9 - (Math.floor(t * 1.1) % 10);
+    const dx = x + 13, dy = y + 11;
+    // 5x7 crisp pixel digits 0..9
+    const GLYPHS = [
+      ['111','101','101','101','111'], ['010','110','010','010','111'], ['111','001','111','100','111'],
+      ['111','001','111','001','111'], ['101','101','111','001','001'], ['111','100','111','001','111'],
+      ['111','100','111','101','111'], ['111','001','001','010','010'], ['111','101','111','101','111'],
+      ['111','101','111','001','111'],
+    ];
+    const pat = GLYPHS[sec];
+    g.fillStyle = sec <= 3 ? '#FF5566' : '#FFF498';
+    for (let r = 0; r < 5; r++) {
+      for (let col = 0; col < 3; col++) {
+        if (pat[r][col] === '1') g.fillRect(dx + col * 2, dy + r * 2, 2, 2);
+      }
+    }
+    g.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    g.fillRect(x + 2, y + 1, w - 4, 1);
+  }
+
+  const GAME_MODES = ['shmup', 'fighter', 'runner', 'puzzle'];
+
   const scene = {
     size: [W, H],
     post: 'crt-clear',
@@ -244,9 +297,11 @@
         skyLights,
         sparks: [],
         combo: [0, 0, 0],
+        cabGame: [0, 1, 2], // clickable per-cabinet live mini-game selector!
+        popups: [],          // floating +1UP / WIN! pixel badges!
         nextAutoWin: 9.0,
         train: { active: false, x: 42, nextAt: 7.5 },
-        claw: { x: 22, dir: 1, y: 136, dropping: false, phase: 0, grabbed: false, nextDrop: 6.5 },
+        claw: { x: 22, dir: 1, y: 136, dropping: false, phase: 0, grabbed: false, won: false, drops: 0, plushCol: '#FF7AD9', nextDrop: 6.5 },
         visitor: { x: 84, dir: 1, stopIdx: 0, dwell: 3.5, moving: false },
         vendPulse: 0,
         gachaDrop: 0,
@@ -283,20 +338,37 @@
         s.nextAutoWin = 11 + r() * 8;
       }
 
-      // Working mechanical UFO Catcher Claw inside left glass prize chamber
+      // Working mechanical UFO Catcher Claw inside left glass prize chamber (wins a real plushie every 3rd drop!)
       if (!s.claw.dropping) {
         s.claw.x += s.claw.dir * 6.5 * dt;
         if (s.claw.x > 28) s.claw.dir = -1;
         if (s.claw.x < 18) s.claw.dir = 1;
-        s.claw.y = 136; s.claw.grabbed = false;
+        s.claw.y = 136; s.claw.grabbed = false; s.claw.won = false;
         s.claw.nextDrop -= dt;
-        if (s.claw.nextDrop <= 0) { s.claw.dropping = true; s.claw.phase = 0; s.claw.nextDrop = 8.5 + r() * 6.0; }
+        if (s.claw.nextDrop <= 0) { s.claw.dropping = true; s.claw.phase = 0; s.claw.drops++; s.claw.won = (s.claw.drops % 3) === 0; s.claw.plushCol = ['#FF7AD9', '#56F0FF', '#FFE46B'][s.claw.drops % 3]; s.claw.nextDrop = 8.5 + r() * 6.0; }
       } else {
         s.claw.phase += dt;
         if (s.claw.phase < 1.1) s.claw.y = lerp(136, 158, s.claw.phase / 1.1);
         else if (s.claw.phase < 1.45) { s.claw.y = 158; s.claw.grabbed = true; }
         else if (s.claw.phase < 2.6) s.claw.y = lerp(158, 136, (s.claw.phase - 1.45) / 1.15);
-        else { s.claw.dropping = false; s.claw.grabbed = false; }
+        else if (s.claw.won && s.claw.phase < 3.4) {
+          s.claw.y = 136;
+          s.claw.x = lerp(s.claw.x, 16, Math.min(1, dt * 4.5));
+        } else {
+          if (s.claw.won) {
+            s.popups.push({ x: 22, y: 132, life: 1.4, col: '#FFE46B' });
+            for (let k = 0; k < 10; k++) {
+              const a = (k / 10) * Math.PI * 2;
+              s.sparks.push({ x: 22, y: 146, vx: Math.cos(a) * 22, vy: Math.sin(a) * 20 - 12, life: 0.75, col: ['#FFE46B', '#FF7AD9', '#56F0FF', '#72FFA8'][k % 4] });
+            }
+          }
+          s.claw.dropping = false; s.claw.grabbed = false; s.claw.won = false;
+        }
+      }
+      for (let i = s.popups.length - 1; i >= 0; i--) {
+        s.popups[i].y -= 10 * dt;
+        s.popups[i].life -= dt;
+        if (s.popups[i].life <= 0) s.popups.splice(i, 1);
       }
 
       // Choreographed TRUE-SCALE background visitor (vending machine -> watch Claude -> rhythm -> coin changer!)
@@ -344,16 +416,18 @@
       } else if (x < 46 && y >= 115 && y <= 215) {
         s.gachaDrop = 1.0;
         s.gachaCol = ['#FF6898', '#42E6FF', '#FFE068', '#48F2A2'][Math.floor(s.t * 7) % 4];
-        s.claw.dropping = true; s.claw.phase = 0;
+        s.claw.dropping = true; s.claw.phase = 0; s.claw.won = true; s.claw.plushCol = s.gachaCol;
         burst(26, 168, s.gachaCol, 7);
       } else if (x > 218 && y >= 115 && y <= 230) {
-        s.claw.dropping = true; s.claw.phase = 0;
+        s.claw.dropping = true; s.claw.phase = 0; s.claw.won = true;
         burst(x, y, '#FF78D8', 8);
       } else {
         let idx = 1;
         if (x < 106) idx = 0;
         else if (x > 160) idx = 2;
-        s.combo[idx] = 1.8;
+        s.combo[idx] = 2.0;
+        s.cabGame[idx] = (s.cabGame[idx] + 1) % GAME_MODES.length; // switch live CRT game on click!
+        s.popups.push({ x: CABS[idx].stoolX, y: 174, life: 1.3, col: CABS[idx].accent });
         burst(CABS[idx].stoolX, 192, CABS[idx].accent, 9);
       }
     },
@@ -454,21 +528,32 @@
       g.fillStyle = '#B8D4E8';
       g.fillRect(cx, 130, 1, Math.max(2, cy - 130));
       drawSprite(api, g, s.claw.grabbed ? 'claw_grab' : 'claw_open', cx, cy, false, 1.0);
+      if (s.claw.grabbed && s.claw.won) {
+        // Cute prize plushie dangling triumphantly inside the claw!
+        g.fillStyle = s.claw.plushCol;
+        g.fillRect(cx - 2, cy + 3, 5, 5);
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(cx - 1, cy + 4, 1, 1); g.fillRect(cx + 1, cy + 4, 1, 1);
+      }
       if (s.gachaDrop > 0.05) {
         const gy = Math.round(lerp(156, 176, 1 - s.gachaDrop));
         g.fillStyle = s.gachaCol; g.fillRect(42, gy, 4, 4);
         g.fillStyle = '#FFFFFF';  g.fillRect(42, gy, 2, 2);
       }
 
-      // 6. THREE HERO SEGA ASTRO-CITY CANDY CABINETS: Live Mini-Games + ARCADE-EXCLUSIVE Backlit Marquee Quota!
+      // 6. THREE HERO SEGA ASTRO-CITY CANDY CABINETS: Reactive Live Mini-Games + CONTINUE? 9..8..7 + Backlit Marquee Quota!
       for (let i = 0; i < CABS.length; i++) {
         const c = CABS[i];
         const pct = providerPct(readings, c.key);
         const col = quotaColor(pct);
+        const mode = GAME_MODES[s.cabGame[i] % GAME_MODES.length];
 
-        if (c.game === 'shmup') drawShmup(g, c, t, s.combo[i], pct);
-        else if (c.game === 'fighter') drawFighter(g, c, t, s.combo[i], pct);
-        else drawRunner(g, c, t, s.combo[i], pct);
+        if (pct !== null && pct <= 5) {
+          drawContinueScreen(g, c, t);
+        } else if (mode === 'shmup') drawShmup(g, c, t, s.combo[i], pct);
+        else if (mode === 'fighter') drawFighter(g, c, t, s.combo[i], pct);
+        else if (mode === 'runner') drawRunner(g, c, t, s.combo[i], pct);
+        else drawPuzzle(g, c, t, s.combo[i], pct);
 
         // ARCADE-EXCLUSIVE DIEGETIC QUOTA: Directly inside the cabinet's illuminated top marquee lightbox (y=159..168)!
         if (pct === null) {
@@ -552,6 +637,18 @@
         g.globalAlpha = clamp(sp.life * 1.5, 0, 1);
         g.fillStyle = sp.col;
         g.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+      }
+      // Crisp floating "+1UP" pixel popups above cabinets & claw machine!
+      for (const pop of s.popups) {
+        g.globalAlpha = clamp(pop.life, 0, 1);
+        const px = Math.round(pop.x - 6), py = Math.round(pop.y);
+        g.fillStyle = '#0C1022'; g.fillRect(px - 1, py - 1, 14, 7);
+        g.fillStyle = pop.col;
+        // "+1UP" compact pixel glyphs
+        g.fillRect(px + 1, py + 1, 1, 3); g.fillRect(px, py + 2, 3, 1); // +
+        g.fillRect(px + 4, py + 1, 1, 4); // 1
+        g.fillRect(px + 6, py + 1, 1, 4); g.fillRect(px + 8, py + 1, 1, 4); g.fillRect(px + 6, py + 4, 3, 1); // U
+        g.fillRect(px + 10, py + 1, 1, 4); g.fillRect(px + 10, py + 1, 3, 1); g.fillRect(px + 12, py + 1, 1, 2); g.fillRect(px + 10, py + 3, 3, 1); // P
       }
       g.globalAlpha = 1;
     },

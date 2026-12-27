@@ -1680,22 +1680,77 @@
     drawRoof(s, g, d, q);
     drawWeather(s, g, d, q);
     drawAerial(s, g, d);
-    // City-Iso Pass 2 & 3: helicopter anti-collision nav strobe + rising rooftop steam wisps + gentle twilight beacon glints (never over data towers!)
+    // City-Iso Pass 2 & 3 + Maxi WOW: LED Sky Blimp, Mini Police Chase, PC-Heat Rooftop Steam & Rare UFO Tractor Beam!
     safely(s, 'cityPolish', () => {
       const t = s.clock;
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      const pcHeat = mood ? mood.pcHeat : 0;
       if (s.heli && s.heli.active && Math.sin(t * 10) > 0.35) {
         g.fillStyle = '#ff4c62';
         g.globalAlpha = 0.85;
         g.fillRect(Math.round(s.heli.x), Math.round(s.heli.y - 3), 2, 1);
       }
-      // Subtle warm rooftop HVAC steam wisps drifting cleanly upward in the cityscape
+      // Subtle warm rooftop HVAC steam wisps (denser when GPU/CPU heats up!)
       g.fillStyle = d.stars > 0.4 ? '#8eb4d8' : '#eef6ff';
-      for (let i = 0; i < 5; i++) {
-        const age = (t * 0.35 + i * 0.21) % 1;
-        const sx = cx + 28 + ((i * 53) % (SIZE[0] - 56)) + Math.round(Math.sin(t * 1.4 + i) * 2);
-        const sy = cy + 92 + ((i * 37) % 110) - Math.round(age * 12);
-        g.globalAlpha = (1 - age) * 0.16;
+      const steamCount = 5 + Math.round(pcHeat * 5);
+      for (let i = 0; i < steamCount; i++) {
+        const age = (t * (0.35 + pcHeat * 0.28) + i * 0.17) % 1;
+        const sx = cx + 24 + ((i * 47) % (SIZE[0] - 48)) + Math.round(Math.sin(t * 1.4 + i) * 2);
+        const sy = cy + 92 + ((i * 37) % 110) - Math.round(age * (12 + pcHeat * 8));
+        g.globalAlpha = (1 - age) * (0.16 + pcHeat * 0.14);
         g.fillRect(sx, sy, 2, 2);
+      }
+      // 1. Illuminated LED Sky Blimp cruising gracefully across upper skyline!
+      const bx = cx + (((Math.round(t * 5.2)) % (SIZE[0] + 64)) - 32);
+      const by = cy + 20 + Math.round(Math.sin(t * 0.9) * 2);
+      g.globalAlpha = 0.94;
+      g.fillStyle = '#25324a'; g.fillRect(bx - 13, by - 3, 26, 7);
+      g.fillStyle = '#425878'; g.fillRect(bx - 11, by - 4, 22, 2);
+      g.fillStyle = '#182030'; g.fillRect(bx - 5, by + 4, 10, 2); // gondola
+      g.fillStyle = '#ff5a68'; g.fillRect(bx - 15, by - 2, 2, 5); // tail fin
+      // Animated scrolling LED board on the blimp hull (flashes amber/coral if panic!)
+      const ledCol = mood && mood.panic ? '#ff6470' : mood && mood.celebrate > 0.05 ? '#ffe46b' : '#4af2ff';
+      g.fillStyle = '#0e1624'; g.fillRect(bx - 9, by - 1, 18, 3);
+      g.fillStyle = ledCol;
+      const shift = Math.floor(t * 8) % 6;
+      for (let p = 0; p < 16; p += 2) {
+        if (((p + shift) % 6) < 4) g.fillRect(bx - 8 + p, by, 1, 1);
+      }
+      if ((Math.floor(t * 4) & 1)) { g.fillStyle = '#ff4c62'; g.fillRect(bx + 12, by, 1, 1); }
+
+      // 2. Miniature flashing red/blue police chase along lower isometric avenue!
+      const chase = (t * 0.14) % 1;
+      if (chase < 0.65) {
+        const u = chase / 0.65;
+        const px = Math.round(cx + 26 + u * (SIZE[0] - 52));
+        const py = Math.round(cy + 208 + Math.sin(u * Math.PI) * 14);
+        const red = (Math.floor(t * 14) & 1) === 0;
+        g.fillStyle = '#1a2234'; g.fillRect(px - 2, py, 5, 2);
+        g.fillStyle = red ? '#ff3a52' : '#3a9eff';
+        g.fillRect(px - 1, py - 1, 2, 1);
+        g.globalAlpha = 0.28;
+        g.fillRect(px - 4, py - 2, 8, 5);
+        g.globalAlpha = 1;
+      }
+
+      // 3. Rare Event: Mini-UFO hovering over background skyline with emerald tractor beam!
+      const ufoCycle = s.ufoForce > 0 ? (3.5 - s.ufoForce) : ((t % 68));
+      if (s.ufoForce > 0) s.ufoForce = Math.max(0, s.ufoForce - 1 / 30);
+      if (ufoCycle >= 0 && ufoCycle < 3.5) {
+        const ux = Math.round(cx + 46 + Math.sin(ufoCycle * 1.4) * 18);
+        const uy = Math.round(cy + 42 + Math.cos(ufoCycle * 3.1) * 2);
+        const beamA = Math.sin(clamp(ufoCycle / 3.5, 0, 1) * Math.PI);
+        g.globalAlpha = 0.24 * beamA;
+        g.fillStyle = '#48ffae';
+        g.beginPath();
+        g.moveTo(ux - 3, uy + 2); g.lineTo(ux + 3, uy + 2); g.lineTo(ux + 10, uy + 26); g.lineTo(ux - 10, uy + 26);
+        g.closePath();
+        g.fill();
+        g.globalAlpha = 0.95;
+        g.fillStyle = '#8cf8ff'; g.fillRect(ux - 2, uy - 2, 4, 2);
+        g.fillStyle = '#7084a0'; g.fillRect(ux - 6, uy, 12, 2);
+        g.fillStyle = (Math.floor(t * 10) & 1) ? '#ff70c8' : '#56ffae';
+        g.fillRect(ux - 4, uy, 2, 1); g.fillRect(ux + 2, uy, 2, 1);
       }
       g.globalAlpha = 1;
     });
@@ -1710,6 +1765,7 @@
    *  drawn last, and only from the readings). */
   function pokeScene(s, api, x, y) {
     const wx = x + s.cam[0], wy = y + s.cam[1], h = s.heli;
+    if (y < 64) s.ufoForce = 3.5;
     if (h.active && Math.abs(wx - h.x) < 56 && Math.abs(wy - h.y) < 48) h.dip = 1;
     const living = s.data.living;
     if (living && living.stadiums && living.stadiums[0]) {

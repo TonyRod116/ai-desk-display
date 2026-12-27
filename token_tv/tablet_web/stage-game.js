@@ -112,6 +112,63 @@
     return url.pathname + url.search;
   }
 
+  /** Compute unified reactive Maxi mood from live readings: PC heat (0..1), quota panic/low/empty flags, and 6 s reset celebration. Never fakes unknown as 0. */
+  function computeMood(readings, tracker, dt) {
+    const t = tracker || { prev: {}, celebrate: 0 };
+    if (!t.prev) t.prev = {};
+    t.celebrate = Math.max(0, (t.celebrate || 0) - (finite(dt) ? Math.max(0, dt) : 0));
+    const low = { codex: false, claude: false, gemini: false };
+    const empty = { codex: false, claude: false, gemini: false };
+    let minQuota = null;
+    let pcHeat = 0;
+    if (readings && typeof readings === 'object') {
+      const cpuLoad = finite(readings.cpu_percent) ? readings.cpu_percent : null;
+      const cpuTemp = finite(readings.cpu_temp_c) ? readings.cpu_temp_c : null;
+      const gpu = Array.isArray(readings.gpus) && readings.gpus[0] ? readings.gpus[0] : null;
+      const gpuLoad = gpu && finite(gpu.percent) ? gpu.percent : null;
+      const gpuTemp = gpu && finite(gpu.temp_c) ? gpu.temp_c : null;
+      pcHeat = Math.max(
+        cpuLoad === null ? 0 : clamp((cpuLoad - 60) / 35, 0, 1),
+        gpuLoad === null ? 0 : clamp((gpuLoad - 60) / 35, 0, 1),
+        cpuTemp === null ? 0 : clamp((cpuTemp - 68) / 22, 0, 1),
+        gpuTemp === null ? 0 : clamp((gpuTemp - 68) / 22, 0, 1),
+      );
+      if (readings.quota_connected !== false) {
+        const prov = readings.providers && typeof readings.providers === 'object' ? readings.providers : {};
+        for (const name of ['codex', 'claude', 'gemini']) {
+          const entry = prov[name];
+          const wVal = entry && entry.weekly && finite(entry.weekly.remaining) && entry.weekly.remaining >= 0 && entry.weekly.remaining <= 100
+            ? entry.weekly.remaining : null;
+          const sVal = entry && entry.session && finite(entry.session.remaining) && entry.session.remaining >= 0 && entry.session.remaining <= 100
+            ? entry.session.remaining : null;
+          if (wVal !== null) {
+            if (minQuota === null || wVal < minQuota) minQuota = wVal;
+            if (wVal <= 15) low[name] = true;
+            if (wVal <= 0) empty[name] = true;
+            if (finite(t.prev[name + '_w']) && wVal - t.prev[name + '_w'] >= 25) t.celebrate = 6.0;
+            t.prev[name + '_w'] = wVal;
+          }
+          if (sVal !== null) {
+            if (sVal <= 15) low[name] = true;
+            if (sVal <= 0) empty[name] = true;
+            if (finite(t.prev[name + '_s']) && sVal - t.prev[name + '_s'] >= 25) t.celebrate = 6.0;
+            t.prev[name + '_s'] = sVal;
+          }
+        }
+      }
+    }
+    const panic = (minQuota !== null && minQuota <= 15) || low.codex || low.claude || low.gemini;
+    return {
+      pcHeat,
+      minQuota,
+      panic,
+      low,
+      empty,
+      celebrate: clamp(t.celebrate / 6.0, 0, 1),
+      celebrateTimer: t.celebrate,
+    };
+  }
+
   /* ---- the CRT pass */
   const VERT = 'attribute vec2 p; varying vec2 uv; uniform vec4 rect; void main(){ uv = p * 0.5 + 0.5; uv.y = 1.0 - uv.y; vec2 s = rect.xy + uv * rect.zw; gl_Position = vec4(s.x * 2.0 - 1.0, 1.0 - s.y * 2.0, 0.0, 1.0); }';
   // rect = the art rectangle in 0..1 screen units (it may reach past the screen: the art covers it)
@@ -179,7 +236,10 @@
     const g = art.getContext('2d', { alpha: false });
     const gg = glowCanvas.getContext('2d', { alpha: false });
     const state = { info: null, module: null, api: null, ready: false, error: '', notes: [], paused: false, motion: true, live: true, quality: 'auto', level: 0, area: null,
-      raf: 0, last: 0, frames: 0, dropped: 0, fpsMark: 0, fps: 0, started: 0, time: 0, readings: null, weather: null, token: 0, gl: null, dead: false, stillDrawn: false };
+      raf: 0, last: 0, frames: 0, dropped: 0, fpsMark: 0, fps: 0, started: 0, time: 0, readings: null, weather: null, token: 0, gl: null, dead: false, stillDrawn: false,
+      moodTracker: { prev: {}, celebrate: 0 }, mood: computeMood(null, null, 0),
+      pointer: { nx: 0, ny: 0, ax: -1, ay: -1, vx: 0, vy: 0, active: false, lastAt: 0 },
+      parallax: { x: 0, y: 0 } };
     const clock = makeClock(), governor = new Governor();
     const note = (text) => { state.notes.push(String(text).slice(0, 90)); if (state.notes.length > 8) state.notes.shift(); };
     const emit = () => { if (typeof opts.onStatus === 'function') { try { opts.onStatus(status()); } catch (_) { /* the page's callback must not break the stage */ } } };
@@ -300,7 +360,18 @@
       state.last = t;
       if (state.motion) {
         const owed = clock.advance(dt);
-        for (let i = 0; i < owed; i++) { state.time += STEP; try { state.module.step(state.api, STEP); } catch (e) { fail('step: ' + (e && e.message || e)); return; } state.frames++; }
+        for (let i = 0; i < owed; i++) {
+          state.time += STEP;
+          state.mood = computeMood(state.readings, state.moodTracker, STEP);
+          if (state.pointer.active && state.time - state.pointer.lastAt > 2.2) state.pointer.active = false;
+          const targetPx = state.pointer.active ? clamp(-state.pointer.nx * 3.6, -4, 4) : 0;
+          const targetPy = state.pointer.active ? clamp(-state.pointer.ny * 3.0, -3.5, 3.5) : 0;
+          state.parallax.x += (targetPx - state.parallax.x) * 0.12;
+          state.parallax.y += (targetPy - state.parallax.y) * 0.12;
+          state.pointer.vx *= 0.84; state.pointer.vy *= 0.84;
+          try { state.module.step(state.api, STEP); } catch (e) { fail('step: ' + (e && e.message || e)); return; }
+          state.frames++;
+        }
         state.api.time = state.time;
         if (owed > 0 && (state.frames % LEVELS[state.level].every === 0 || LEVELS[state.level].every === 1)) render();
         const verdict = governor.feed(dt, t);
@@ -311,10 +382,41 @@
       if (t - state.fpsMark >= 1) { state.fps = Math.round(state.fpsCount * 10 / (t - state.fpsMark)) / 10; state.fpsMark = t; state.fpsCount = 0; }
       schedule();
     }
+    function drawCelebrationOverlay(ctx, nw, nh) {
+      const c = state.mood ? state.mood.celebrate : 0;
+      if (c <= 0.01) return;
+      const t = 6.0 - (state.mood.celebrateTimer || 0);
+      const colors = ['#FFE169', '#56F0FF', '#FF7AB8', '#7CFFA6', '#FFFFFF'];
+      ctx.save();
+      for (let i = 0; i < 20; i++) {
+        const seed = (i + 1) * 13.71;
+        const life = (t * 0.55 + (seed % 1)) % 1.4;
+        if (life > 1.0) continue;
+        const x = ((Math.sin(seed * 9.3) * 0.5 + 0.5) * 0.86 + 0.07) * nw + Math.sin(t * 3.4 + seed) * 7;
+        const y = (0.04 + life * 0.72) * nh;
+        const alpha = Math.sin(life * Math.PI) * Math.min(1, c * 2.2) * 0.85;
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = colors[i % colors.length];
+        const sz = (i % 3 === 0) ? 2 : 1;
+        ctx.fillRect(Math.round(x), Math.round(y), sz, sz);
+        if (i % 4 === 0) { ctx.fillRect(Math.round(x) - 1, Math.round(y), 1, 1); ctx.fillRect(Math.round(x) + sz, Math.round(y), 1, 1); }
+      }
+      ctx.restore();
+    }
     function render() {
       const { l, w, h, nw, nh } = layout();
       try { state.module.draw(state.api, g); } catch (e) { fail('draw: ' + (e && e.message || e)); return; }
+      if (state.mood && state.mood.celebrate > 0.01) drawCelebrationOverlay(g, nw, nh);
       state.renderer = present(nw, nh, l, w, h);
+      const desktop = !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('desktop-view'));
+      if (desktop && state.motion && (Math.abs(state.parallax.x) > 0.04 || Math.abs(state.parallax.y) > 0.04)) {
+        const tx = `scale(1.024) translate3d(${state.parallax.x.toFixed(2)}px, ${state.parallax.y.toFixed(2)}px, 0)`;
+        canvas.style.transform = tx;
+        if (state.cssArt) state.cssArt.style.transform = tx;
+      } else {
+        if (canvas.style.transform) canvas.style.transform = '';
+        if (state.cssArt && state.cssArt.style.transform) state.cssArt.style.transform = '';
+      }
       state.fpsCount = (state.fpsCount || 0) + 1;
       canvas.style.opacity = '1';
     }
@@ -338,6 +440,7 @@
       art.width = size[0]; art.height = size[1]; glowCanvas.width = Math.max(8, size[0] >> 1); glowCanvas.height = Math.max(8, size[1] >> 1);
       const random = seeded(0x5eed ^ name.length * 7919);
       state.api = { name, size, atlas, json, time: 0, tier: LEVELS[state.level].name, random, view: { top: 0, bottom: size[1] }, readings: () => state.readings, weather: () => state.weather,
+        mood: () => state.mood, pointer: state.pointer,
         sprite(ctx, frameName, x, y, flip) {
           const f = json && json.frames && json.frames[frameName]; if (!f || !atlas) return false;
           if (flip) { ctx.save(); ctx.translate(Math.round(x) + f[2], Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); ctx.restore(); }
@@ -363,8 +466,21 @@
       setMotion(on) { const next = !!on; if (next === state.motion) return; state.motion = next; state.stillDrawn = false; clock.reset(); state.last = 0; schedule(); emit(); },
       setQuality(q) { state.quality = q === 'high' || q === 'low' ? q : 'auto'; state.level = q === 'low' ? LEVELS.length - 1 : 0; if (state.api) state.api.tier = LEVELS[state.level].name; governor.reset(state.last); emit(); },
       setLive() { /* the game IS the live effect; the page's switch only concerns the photo effects */ },
-      setReadings(latest) { state.readings = latest || null; },
+      setReadings(latest) { state.readings = latest || null; state.mood = computeMood(state.readings, state.moodTracker, 0); },
       setWeather(latest) { state.weather = latest || null; },
+      setPointer(x, y) {
+        if (!state.ready || !finite(x) || !finite(y)) { state.pointer.active = false; return; }
+        const { l, w, h, nw, nh } = layout(), r = container.getBoundingClientRect ? container.getBoundingClientRect() : { left: 0, top: 0 };
+        const rx = x - r.left, ry = y - r.top;
+        const ax = (rx - l.x) / l.scale, ay = (ry - l.y) / l.scale;
+        if (state.pointer.active) { state.pointer.vx = ax - state.pointer.ax; state.pointer.vy = ay - state.pointer.ay; }
+        state.pointer.nx = clamp((rx / Math.max(1, w)) * 2 - 1, -1, 1);
+        state.pointer.ny = clamp((ry / Math.max(1, h)) * 2 - 1, -1, 1);
+        state.pointer.ax = clamp(ax, 0, nw - 1);
+        state.pointer.ay = clamp(ay, 0, nh - 1);
+        state.pointer.active = true;
+        state.pointer.lastAt = state.time;
+      },
       pause() { state.paused = true; if (state.raf && global.cancelAnimationFrame) global.cancelAnimationFrame(state.raf); state.raf = 0; emit(); },
       resume() { if (!state.paused) return; state.paused = false; state.last = 0; clock.reset(); governor.reset(0); schedule(); emit(); },
       poke(x, y) {
@@ -379,7 +495,7 @@
     };
   }
 
-  const api = { define, create, coverLayout, visibleRows, gridStrength, makeClock, seeded, Governor, STEP, LEVELS, localUrl, versionedLocalUrl, registry, FRAG, VERT };
+  const api = { define, create, coverLayout, visibleRows, gridStrength, makeClock, seeded, Governor, computeMood, STEP, LEVELS, localUrl, versionedLocalUrl, registry, FRAG, VERT };
   global.TabletGames = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

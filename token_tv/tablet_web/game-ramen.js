@@ -165,6 +165,11 @@
         vendingFlash: 0,
         neonPulse: 0,
         shojiShadow: { x: 56, dir: 1 },
+        // Rare WOW events: Alley lightning, visiting salaryman at stool 2, & counter cat chashu toss!
+        lightning: 0,
+        nextLightning: 19 + r() * 16,
+        visitor: { state: 'away', timer: 14 + r() * 14, x: 162 },
+        catToss: { active: false, phase: 0, nextAt: 26 + r() * 20 },
       };
     },
 
@@ -279,6 +284,37 @@
 
       s.vendingFlash = Math.max(0, s.vendingFlash - dt * 1.4);
       s.neonPulse = Math.max(0, s.neonPulse - dt * 1.5);
+
+      // Storm lightning flash illuminating the wet Tokyo alley & puddles!
+      s.nextLightning -= dt;
+      if (s.nextLightning <= 0) {
+        s.lightning = 0.24;
+        s.nextLightning = (rainBoost > 1.2 ? 12 : 24) + r() * 18;
+      }
+      if (s.lightning > 0) s.lightning = Math.max(0, s.lightning - dt);
+
+      // Visiting Salaryman micro-story: walks up, sits on 2nd wooden stool, eats steaming ramen & leaves happy!
+      s.visitor.timer -= dt;
+      if (s.visitor.state === 'away' && s.visitor.timer <= 0) {
+        s.visitor.state = 'enter'; s.visitor.timer = 2.4; s.visitor.x = 154;
+      } else if (s.visitor.state === 'enter') {
+        s.visitor.x = lerp(124, 154, clamp(s.visitor.timer / 2.4, 0, 1));
+        if (s.visitor.timer <= 0) { s.visitor.state = 'eat'; s.visitor.timer = 9.0; s.visitor.x = 124; }
+      } else if (s.visitor.state === 'eat') {
+        if (s.visitor.timer <= 0) { s.visitor.state = 'leave'; s.visitor.timer = 2.4; }
+      } else if (s.visitor.state === 'leave') {
+        s.visitor.x = lerp(156, 124, clamp(s.visitor.timer / 2.4, 0, 1));
+        if (s.visitor.timer <= 0) { s.visitor.state = 'away'; s.visitor.timer = 22 + r() * 18; }
+      }
+
+      // Rare Event: Cheeky alley cat leaps onto the counter while chef tosses a sizzling chashu tidbit!
+      if (!s.catToss.active) {
+        s.catToss.nextAt -= dt;
+        if (s.catToss.nextAt <= 0) { s.catToss.active = true; s.catToss.phase = 0; s.chef.toss = 1.2; s.catToss.nextAt = 34 + r() * 22; }
+      } else {
+        s.catToss.phase += dt;
+        if (s.catToss.phase >= 3.2) s.catToss.active = false;
+      }
       for (let i = s.sparks.length - 1; i >= 0; i--) {
         const sp = s.sparks[i];
         sp.x += sp.vx * dt; sp.y += sp.vy * dt; sp.vy += 26 * dt; sp.life -= dt;
@@ -300,12 +336,13 @@
         burst(x > 130 ? 244 : 18, 224, '#7CEEFF', 7);
       } else if ((x > 192 && y >= 175 && y <= 220) || Math.hypot(x - 134, y - 242) < 18) {
         s.cat.awake = 3.2; s.cat.jump = 0.65;
+        s.catToss.active = true; s.catToss.phase = 0; s.chef.toss = 1.1;
         burst(134, 234, '#FF9EBA', 6);
       } else if (x >= 35 && x <= 160 && y >= 155 && y <= 238) {
         s.chef.toss = 1.6; s.chef.flame = 1.3;
         burst(62, 198, '#FFBE44', 8);
       } else if (y < 95) {
-        s.neonPulse = 1.0; s.crow.hop = 0.5;
+        s.neonPulse = 1.0; s.crow.hop = 0.5; s.lightning = 0.22;
         burst(x, y, '#FFE27A', 5);
       } else if (y >= 95 && y < 155) {
         s.lanternVel = 4.6;
@@ -458,13 +495,42 @@
       }
       g.globalAlpha = 1;
 
-      // 5. TRUE-SCALE 28x74 Seated Customer sitting naturally ON wooden Stool 3 (x=101, feet at y=282) + Petite 14x11 Calico Cat!
+      // 5. TRUE-SCALE Seated Customer + Visiting Salaryman on 2nd Stool + Counter-Jumping Calico Cat!
       const slurp = Math.sin(t * 1.7) > 0.55;
       drawSpriteScaled(api, g, slurp ? 'cust_1' : 'cust_0', 101, 282, 1.0, false, 1);
 
-      const catBounce = s.cat.jump > 0 ? Math.sin(clamp(s.cat.jump / 0.65, 0, 1) * Math.PI) * 6 : 0;
-      const catFrame = s.cat.jump > 0.08 ? 'cat_jump' : ((Math.floor(t * (s.cat.awake > 0 ? 5 : 2)) & 1) ? 'cat_1' : 'cat_0');
-      drawSpriteScaled(api, g, catFrame, 138, 250 - catBounce, 1.0, false, 1);
+      if (s.visitor.state !== 'away') {
+        const vx = Math.round(s.visitor.x);
+        const eating = s.visitor.state === 'eat';
+        const vBob = eating ? (Math.sin(t * 5.2) > 0.4 ? -1 : 0) : Math.abs(Math.sin(t * 8)) * -2;
+        const vy = Math.round(284 + vBob);
+        // Compact 16-bit salaryman in charcoal suit + necktie + steaming ramen bowl when seated!
+        g.fillStyle = '#1B2230'; g.fillRect(vx - 5, vy - 28, 10, 16); // suit jacket
+        g.fillStyle = '#121622'; g.fillRect(vx - 4, vy - 12, 3, 12); g.fillRect(vx + 1, vy - 12, 3, 12); // trousers
+        g.fillStyle = '#F2C6A0'; g.fillRect(vx - 3, vy - 34, 6, 6); // head
+        g.fillStyle = '#1D1A24'; g.fillRect(vx - 3, vy - 35, 6, 2); // hair
+        g.fillStyle = '#E0485A'; g.fillRect(vx - 1, vy - 26, 2, 7); // necktie
+        if (eating) {
+          g.fillStyle = '#F0D2A2'; g.fillRect(vx - 10, vy - 24, 6, 3); // ramen bowl
+          g.fillStyle = '#FFF5E0'; g.globalAlpha = 0.55;
+          g.fillRect(vx - 8 + Math.round(Math.sin(t * 4)), vy - 29 - (Math.floor(t * 8) % 6), 2, 2);
+          g.globalAlpha = 1;
+        }
+      }
+
+      const catTossJump = s.catToss.active ? Math.sin(clamp(s.catToss.phase / 1.4, 0, 1) * Math.PI) * 18 : 0;
+      const catTossX = s.catToss.active ? lerp(138, 118, Math.sin(clamp(s.catToss.phase / 3.2, 0, 1) * Math.PI)) : 138;
+      const catBounce = (s.cat.jump > 0 ? Math.sin(clamp(s.cat.jump / 0.65, 0, 1) * Math.PI) * 6 : 0) + catTossJump;
+      const catFrame = (s.cat.jump > 0.08 || catTossJump > 4) ? 'cat_jump' : ((Math.floor(t * (s.cat.awake > 0 ? 5 : 2)) & 1) ? 'cat_1' : 'cat_0');
+      drawSpriteScaled(api, g, catFrame, catTossX, 250 - catBounce, 1.0, false, 1);
+      // Flying golden chashu tidbit tossed by the chef straight to the cat!
+      if (s.catToss.active && s.catToss.phase > 0.4 && s.catToss.phase < 1.55) {
+        const u = (s.catToss.phase - 0.4) / 1.15;
+        const mx = Math.round(lerp(76, catTossX, u));
+        const my = Math.round(lerp(208, 232, u) - Math.sin(u * Math.PI) * 20);
+        g.fillStyle = '#FFB85C'; g.fillRect(mx - 1, my - 1, 3, 2);
+        g.fillStyle = '#FFF0B8'; g.fillRect(mx, my - 1, 1, 1);
+      }
       // Pass 3: Calico cat happy warm heart glint when awake + animated glowing drink buttons on vending machine!
       if (s.cat.awake > 0.5 && (Math.floor(t * 4) & 1)) {
         g.fillStyle = '#FF9EB8';
@@ -566,7 +632,9 @@
           }
           g.globalAlpha = 1;
         } else {
-          const fillRows = Math.max(pct > 0 ? 2 : 0, Math.round((pct / 100) * halfW.length));
+          // Low quota (<15%): dying tungsten filament flicker on that specific paper chochin lantern!
+          const dyingFlicker = pct <= 15 && Math.sin(t * 27 + lx) * Math.sin(t * 13.7) > 0.35;
+          const fillRows = dyingFlicker ? 1 : Math.max(pct > 0 ? 2 : 0, Math.round((pct / 100) * halfW.length));
           const dimRows = halfW.length - fillRows;
           if (dimRows > 0) {
             // Soft curved unlit upper paper ribs so glowing remaining fill looks 100% hand-painted!
@@ -638,6 +706,13 @@
         g.globalAlpha = clamp(sp.life * 1.5, 0, 1);
         g.fillStyle = sp.col;
         g.fillRect(Math.round(sp.x), Math.round(sp.y), 2, 2);
+      }
+      // 2-frame electric alley storm lightning wash illuminating rain & wet cobbles!
+      if (s.lightning > 0.02) {
+        const la = (s.lightning > 0.14 || (s.lightning > 0.03 && s.lightning < 0.09)) ? 0.24 : 0.06;
+        g.globalAlpha = la;
+        g.fillStyle = '#CFE8FF';
+        g.fillRect(0, 0, W, H);
       }
       g.globalAlpha = 1;
     },

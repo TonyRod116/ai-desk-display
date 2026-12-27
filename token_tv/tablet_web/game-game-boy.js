@@ -919,6 +919,13 @@
         else if (ev.t === 'cell' && s.canvases.front) s.canvases.front.g.clearRect(ev.c * TILE, ev.r * TILE, TILE, TILE);
       }
       if (s.step % 6 === 0) this.hudRefresh(s, false);
+      s.mood = typeof api.mood === 'function' ? api.mood() : null;
+      if (s.popups && s.popups.length) {
+        for (let i = s.popups.length - 1; i >= 0; i--) {
+          s.popups[i].y -= 0.45;
+          if (--s.popups[i].t <= 0) s.popups.splice(i, 1);
+        }
+      }
       s.shift = easeShift(s.shift, shiftFor(viewBottom(api)));
       for (const k of Object.keys(s.taps)) if (--s.taps[k] <= 0) delete s.taps[k];
       s.ghostOn = !(api.tier === 'low' || api.tier === 'light');
@@ -933,13 +940,14 @@
       g.translate(0, s.shift);
       g.drawImage(cv.casing.canvas, 0, 0);
       g.drawImage(cv.lcd.canvas, LCD.x, LCD.y);
-      // Game Boy Pass 1: authentic recessed DMG-01 LCD inner shadow & delicate diagonal glass sheen
+      // Game Boy Pass 1: authentic recessed DMG-01 LCD inner shadow & slowly drifting diagonal acrylic glass sheen
       g.fillStyle = 'rgba(15, 56, 15, 0.16)';
       g.fillRect(LCD.x, LCD.y, LCD.w, 2);
       g.fillRect(LCD.x, LCD.y, 2, LCD.h);
-      g.fillStyle = 'rgba(255, 255, 240, 0.055)';
-      g.fillRect(LCD.x + 8, LCD.y + 4, 34, 2);
-      g.fillRect(LCD.x + 6, LCD.y + 6, 22, 2);
+      const sheenX = ((Math.floor((s.step || 0) * 0.4)) % (LCD.w + 40)) - 20;
+      g.fillStyle = 'rgba(255, 255, 240, 0.065)';
+      g.fillRect(LCD.x + clamp(sheenX, 2, LCD.w - 36), LCD.y + 4, 34, 2);
+      g.fillRect(LCD.x + clamp(sheenX - 4, 2, LCD.w - 24), LCD.y + 6, 22, 2);
       if (cv.overlay) g.drawImage(cv.overlay.canvas, 0, 0);
       this.drawControls(s, g, game);
       g.restore();
@@ -949,7 +957,50 @@
       const cv = s.canvases, g = cv.lcd.g, game = s.game, cam = Math.round(game.cam);
       if (!cv.hud) return;
       g.fillStyle = SHADE_CSS[0]; g.fillRect(0, 0, LCD.w, LCD.h);
-      if (game.phase === 'intro') {
+      const cart = s.cartMode || 0;
+      if (cart === 1) {
+        // Cartridge 2: Dot-Matrix Space Shooter inside the pea-green LCD!
+        const st = s.step || 0;
+        g.fillStyle = SHADE_CSS[1];
+        for (let i = 0; i < 16; i++) {
+          const sx = ((i * 29 - st * (1 + (i % 2))) % LCD.w + LCD.w) % LCD.w;
+          const sy = 36 + ((i * 17) % (LCD.h - 42));
+          g.fillRect(sx, sy, 2, 1);
+        }
+        const py = 56 + Math.round(Math.sin(st * 0.08) * 34);
+        g.fillStyle = SHADE_CSS[3];
+        g.fillRect(14, py, 10, 6); g.fillRect(24, py + 2, 4, 2); g.fillRect(12, py - 2, 4, 10);
+        // Lasers & alien invaders
+        for (let b = 0; b < 3; b++) {
+          const bx = 28 + ((st * 4 + b * 44) % (LCD.w - 34));
+          g.fillStyle = SHADE_CSS[2]; g.fillRect(bx, py + 2, 8, 2);
+        }
+        for (let e = 0; e < 4; e++) {
+          const ex = LCD.w - 18 - ((st * 1 + e * 38) % (LCD.w - 40));
+          const ey = 46 + e * 22 + Math.round(Math.cos(st * 0.09 + e) * 6);
+          g.fillStyle = SHADE_CSS[3]; g.fillRect(ex, ey, 8, 6);
+          g.fillStyle = SHADE_CSS[0]; g.fillRect(ex + 2, ey + 2, 1, 1); g.fillRect(ex + 5, ey + 2, 1, 1);
+        }
+      } else if (cart === 2) {
+        // Cartridge 3: Retro LCD Snake inside the pea-green screen!
+        const st = s.step || 0;
+        g.fillStyle = SHADE_CSS[1];
+        g.fillRect(4, 34, LCD.w - 8, 2); g.fillRect(4, LCD.h - 6, LCD.w - 8, 2);
+        g.fillRect(4, 34, 2, LCD.h - 38); g.fillRect(LCD.w - 6, 34, 2, LCD.h - 38);
+        const segs = 12;
+        for (let k = 0; k < segs; k++) {
+          const u = st * 0.045 - k * 0.16;
+          const sx = Math.round(LCD.w * 0.5 + Math.sin(u) * 52);
+          const sy = Math.round(88 + Math.sin(u * 2.0) * 34);
+          g.fillStyle = k === 0 ? SHADE_CSS[3] : SHADE_CSS[2];
+          g.fillRect(sx - (sx % 4), sy - (sy % 4), 4, 4);
+        }
+        // Blinking pixel apple
+        if ((Math.floor(st / 8) & 1) === 0) {
+          g.fillStyle = SHADE_CSS[3];
+          g.fillRect(108, 72, 4, 4);
+        }
+      } else if (game.phase === 'intro') {
         g.fillStyle = SHADE_CSS[0]; g.fillRect(0, 32, LCD.w, LCD.h - 32);
         const text = worldLabel(game.number);
         if (s.art && s.sheet) drawText(g, s.sheet, s.art, text, Math.round((LCD.w - text.length * 8) / 2), 80);
@@ -958,6 +1009,9 @@
         g.drawImage(cv.back.canvas, cam, 0, LCD.w, LCD.h, 0, 0, LCD.w, LCD.h);
         g.drawImage(cv.front.canvas, cam, 0, LCD.w, LCD.h, 0, 0, LCD.w, LCD.h);
         drawActors(g, s.sheet, s.art, game);
+        if (s.popups && s.popups.length) {
+          for (const pop of s.popups) drawMini(g, '+100', Math.round(pop.x), Math.round(pop.y), SHADE_CSS[3], 1);
+        }
         if (game.phase === 'fade') { g.globalAlpha = clamp(game.fade, 0, 1); g.fillStyle = SHADE_CSS[3]; g.fillRect(0, 32, LCD.w, LCD.h - 32); g.globalAlpha = 1; }
       }
       g.drawImage(cv.hud.canvas, 0, 0);
@@ -984,10 +1038,12 @@
         if (pressed) { g.fillStyle = 'rgba(255, 220, 232, 0.22)'; g.fillRect(b.cx - 3, b.cy - 3, 4, 2); }
       }
       for (const name of ['select', 'start']) { const part = parts[name + (down(name) ? 1 : 0)]; if (part) g.drawImage(part, L[name].x - 1, L[name].y - 1); }
-      // Game Boy Pass 2: organic softly breathing battery power LED with crisp hot specular core!
-      const led = L.led, pulse = 0.88 + 0.12 * Math.sin((s.step || 0) * 0.09);
-      g.fillStyle = 'rgba(255,56,78,' + (0.17 * pulse).toFixed(3) + ')'; g.fillRect(led.x - 4, led.y - 4, 12, 12);
-      g.fillStyle = 'rgba(255,96,116,' + (0.28 * pulse).toFixed(3) + ')'; g.fillRect(led.x - 1, led.y - 1, 6, 6);
+      // Game Boy Pass 2: organic battery power LED (blinks urgently when any quota is low/panic!)
+      const led = L.led;
+      const panicBlink = s.mood && s.mood.panic;
+      const pulse = panicBlink ? (0.35 + 0.65 * Math.pow(0.5 + 0.5 * Math.sin((s.step || 0) * 0.36), 2)) : (0.88 + 0.12 * Math.sin((s.step || 0) * 0.09));
+      g.fillStyle = 'rgba(255,56,78,' + ((panicBlink ? 0.34 : 0.17) * pulse).toFixed(3) + ')'; g.fillRect(led.x - 4, led.y - 4, 12, 12);
+      g.fillStyle = 'rgba(255,96,116,' + ((panicBlink ? 0.55 : 0.28) * pulse).toFixed(3) + ')'; g.fillRect(led.x - 1, led.y - 1, 6, 6);
       g.fillStyle = 'rgba(255,228,228,0.75)'; g.fillRect(led.x + 1, led.y + 1, 1, 1);
     },
     poke(api, x, y) {
@@ -997,6 +1053,13 @@
       if (!hit) return;
       const label = hit === 'dpad' ? null : hit === 'lcd' ? 'a' : hit;
       if (label) s.taps[label] = 8;
+      if (hit === 'select') {
+        s.cartMode = ((s.cartMode || 0) + 1) % 3; // cycle Platform -> Space Shooter -> Retro Snake!
+      } else if (hit === 'a' || hit === 'lcd') {
+        if (!s.popups) s.popups = [];
+        s.popups.push({ x: clamp((s.game.p ? s.game.p.x - s.game.cam : 60), 16, LCD.w - 30), y: clamp((s.game.p ? s.game.p.y - 14 : 76), 40, LCD.h - 20), t: 24 });
+        if (s.popups.length > 6) s.popups.shift();
+      }
       const action = pokeAction(hit);
       if (action) s.game.poke(action);
     },

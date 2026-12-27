@@ -191,6 +191,9 @@
         nextWeld: 2.4,
         nextPorthole: 11.0,
         nextSolarPass: 18.0,
+        // Rare WOW events: Miniature UFO visitor + Zero-G espresso hunt!
+        ufo: { active: false, x: -24, y: 26, phase: 0, nextAt: 28 + r() * 24 },
+        coffeeHunt: [],
       };
     },
 
@@ -374,6 +377,45 @@
       s.nextPorthole -= dt;
       if (s.nextPorthole <= 0) { s.portholePulse = 2.6; s.nextPorthole = 14 + r() * 10; }
       if (s.portholePulse > 0) s.portholePulse = Math.max(0, s.portholePulse - dt);
+
+      // Rare Event: Miniature UFO peeking past upper cupola viewport while space cat hisses at the glass!
+      if (!s.ufo.active) {
+        s.ufo.nextAt -= dt;
+        if (s.ufo.nextAt <= 0) {
+          s.ufo.active = true; s.ufo.x = -24; s.ufo.y = 24 + r() * 16; s.ufo.phase = 0;
+          s.ufo.nextAt = 46 + r() * 24;
+        }
+      } else {
+        s.ufo.phase += dt;
+        if (s.ufo.phase < 2.2) {
+          s.ufo.x = lerp(-24, 134, smoothstep(0, 2.2, s.ufo.phase));
+        } else if (s.ufo.phase < 4.6) {
+          s.ufo.x = 134 + Math.sin((s.ufo.phase - 2.2) * 3.8) * 14;
+          s.cat.happy = Math.max(s.cat.happy, 0.4);
+        } else if (s.ufo.phase < 6.1) {
+          s.ufo.x = lerp(134, 295, smoothstep(4.6, 6.1, s.ufo.phase));
+        } else {
+          s.ufo.active = false;
+        }
+      }
+
+      // Interactive Zero-G Espresso droplets bob-chased by astronaut!
+      for (let i = s.coffeeHunt.length - 1; i >= 0; i--) {
+        const d = s.coffeeHunt[i];
+        d.x += (s.astro.x - d.x) * Math.min(1, dt * 1.4) + Math.sin(s.t * 4 + i) * 6 * dt;
+        d.y += ((s.astro.y - 10) - d.y) * Math.min(1, dt * 1.4) + Math.cos(s.t * 3 + i) * 5 * dt;
+        d.life -= dt;
+        if (d.life <= 0 || Math.hypot(d.x - s.astro.x, d.y - (s.astro.y - 10)) < 5) {
+          s.sparks.push({ x: d.x, y: d.y, vx: (r() - 0.5) * 10, vy: -8, life: 0.4, col: '#FFE49E' });
+          s.coffeeHunt.splice(i, 1);
+        }
+      }
+
+      // Quota reset celebration triggers golden orbital meteor shower!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      if (mood && mood.celebrate > 0.05 && r() < 0.16 && s.meteors.length < 8) {
+        s.meteors.push({ x: 18 + r() * 220, y: 6 + r() * 28, vx: (r() < 0.5 ? 1 : -1) * (62 + r() * 34), vy: 24 + r() * 18, life: 0.78 });
+      }
     },
 
     poke(api, x, y) {
@@ -387,6 +429,11 @@
 
       if (Math.hypot(x - s.astro.x, y - s.astro.y) < 30) {
         s.astro.wave = 2.6;
+        // Release playful floating zero-G coffee droplets for the astronaut to catch!
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2;
+          s.coffeeHunt.push({ x: s.astro.x + Math.cos(a) * 18, y: s.astro.y - 6 + Math.sin(a) * 12, life: 3.2 });
+        }
         burst(s.astro.x, s.astro.y - 14, '#FFE87A', 6);
         return;
       }
@@ -410,6 +457,7 @@
       if (y < 85) {
         s.shuttle.boost = 1.0;
         s.eva.welding = 1.4;
+        if (x < 95 && !s.ufo.active) { s.ufo.active = true; s.ufo.x = -22; s.ufo.y = clamp(y, 16, 46); s.ufo.phase = 0; }
         s.meteors.push({ x: clamp(x, 24, 240), y: clamp(y, 8, 42), vx: 62, vy: 26, life: 0.85 });
         burst(x, y, '#A8E8FF', 5);
       } else if (y < 162) {
@@ -487,6 +535,36 @@
       if (s.eva.welding > 0) { g.fillStyle = '#FFFDF0'; g.fillRect(Math.round(s.eva.x + 5), Math.round(evaY), 2, 2); }
       for (const sp of s.weldingSparks) { g.fillStyle = sp.col; g.fillRect(Math.round(sp.x), Math.round(sp.y), 1, 1); }
 
+      // Rare Event: Miniature UFO peeking past upper cupola window (drawn behind cupola struts!)
+      if (s.ufo.active) {
+        const ux = Math.round(s.ufo.x);
+        const uy = Math.round(s.ufo.y + Math.sin(t * 6.5) * 2.2);
+        // Translucent cyan tractor glow underneath when hovering mid-window
+        if (s.ufo.phase > 2.0 && s.ufo.phase < 4.7) {
+          g.globalAlpha = 0.22 + 0.12 * Math.sin(t * 14);
+          g.fillStyle = '#5CF8FF';
+          g.beginPath();
+          g.moveTo(ux - 3, uy + 3); g.lineTo(ux + 3, uy + 3); g.lineTo(ux + 11, uy + 24); g.lineTo(ux - 11, uy + 24);
+          g.closePath();
+          g.fill();
+          g.globalAlpha = 1;
+        }
+        // Glass dome + metallic saucer rim + cycling rainbow alien lights
+        g.fillStyle = '#9CF8FF';
+        g.fillRect(ux - 3, uy - 4, 6, 3);
+        g.fillStyle = '#FFFFFF';
+        g.fillRect(ux - 2, uy - 3, 2, 1);
+        g.fillStyle = '#7E94AE';
+        g.fillRect(ux - 8, uy - 1, 16, 3);
+        g.fillStyle = '#384A60';
+        g.fillRect(ux - 6, uy + 2, 12, 1);
+        const uCols = ['#FF5CA8', '#56F2FF', '#FFE46B', '#66FF9E'];
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = uCols[(i + Math.floor(t * 8)) % 4];
+          g.fillRect(ux - 6 + i * 4, uy, 2, 1);
+        }
+      }
+
       // Shooting meteors
       for (const m of s.meteors) {
         g.globalAlpha = clamp(m.life * 1.4, 0, 1);
@@ -534,7 +612,7 @@
       }
       g.globalAlpha = 1;
 
-      // Drifting Earth clouds, twinkling golden city lights & orbital highway filaments (all occluded by cupola frame!)
+      // Drifting Earth clouds, rotating day/night city-light terminator & golden orbital clusters (occluded by cupola frame!)
       for (const c of s.clouds) {
         if (c.y < horizonY(c.x) + 4) continue;
         g.globalAlpha = c.alpha * (0.55 + ph.day * 0.45);
@@ -542,17 +620,20 @@
         g.fillRect(Math.round(c.x), Math.round(c.y), Math.round(c.w), 2);
         g.fillRect(Math.round(c.x + 2), Math.round(c.y - 1), Math.max(3, Math.round(c.w * 0.6)), 1);
       }
-      const cityAlpha = clamp(0.28 + ph.night * 0.72 + ph.dusk * 0.45, 0, 1);
+      const termX = 40 + ((t * 2.2) % 210);
+      const cityAlpha = clamp(0.32 + ph.night * 0.68 + ph.dusk * 0.45, 0, 1);
       for (let idx = 0; idx < s.cityLights.length; idx++) {
         const cl = s.cityLights[idx];
+        const rx = 24 + (((cl.x - 24 + t * 1.1) % 218 + 218) % 218);
+        const inShadow = smoothstep(termX - 24, termX + 24, rx) * 0.65 + 0.35;
         const pulse = 0.45 + 0.55 * Math.sin(t * 2.6 + cl.phase);
-        g.globalAlpha = cityAlpha * pulse;
+        g.globalAlpha = cityAlpha * pulse * inShadow;
         g.fillStyle = cl.warm ? '#FFD36B' : '#FFF4C8';
-        g.fillRect(Math.round(cl.x), Math.round(cl.y), 1, 1);
+        g.fillRect(Math.round(rx), Math.round(cl.y), 1, 1);
         if ((idx & 3) === 0) {
-          g.globalAlpha = cityAlpha * 0.24 * pulse;
+          g.globalAlpha = cityAlpha * 0.28 * pulse * inShadow;
           g.fillStyle = '#FFBE58';
-          g.fillRect(Math.round(cl.x + 1), Math.round(cl.y), 3, 1);
+          g.fillRect(Math.round(rx + 1), Math.round(cl.y), 3, 1);
         }
       }
       g.globalAlpha = 1;
@@ -697,10 +778,29 @@
       }
       g.globalAlpha = 1;
 
-      // Zero-G coffee droplets drifting upward from mug (149, 238)
+      // Zero-G coffee droplets drifting upward from mug + interactive espresso hunt droplets!
       for (const d of s.coffeeDrops) {
         g.fillStyle = '#E0B488';
         g.fillRect(Math.round(d.x + Math.sin(t * 2 + d.phase)), Math.round(d.y), 1, 1);
+      }
+      for (const d of s.coffeeHunt) {
+        g.fillStyle = '#6E3B1E';
+        g.fillRect(Math.round(d.x), Math.round(d.y), 2, 2);
+        g.fillStyle = '#FFE4A8';
+        g.fillRect(Math.round(d.x), Math.round(d.y), 1, 1);
+      }
+
+      // Low-quota (<15%) rotating red airlock beacon strobe!
+      const mood = typeof api.mood === 'function' ? api.mood() : null;
+      if (mood && mood.panic) {
+        const alarm = Math.pow(0.5 + 0.5 * Math.sin(t * 7.5), 2);
+        const rg = g.createRadialGradient(232, 198, 2, 232, 198, 38);
+        rg.addColorStop(0, `rgba(255, 58, 72, ${(0.38 * alarm).toFixed(2)})`);
+        rg.addColorStop(1, 'rgba(255, 40, 56, 0)');
+        g.fillStyle = rg;
+        g.fillRect(194, 160, 76, 76);
+        g.fillStyle = alarm > 0.5 ? '#FF5566' : '#6A1C26';
+        g.fillRect(230, 196, 4, 3);
       }
 
       for (const [lx, ly, col, sp] of LEDS) {
@@ -717,8 +817,14 @@
       const wrenchY = s.wrench.y + Math.sin(t * 3.1) * 2.2;
       drawSprite(api, g, 'wrench', s.wrench.x, wrenchY, (Math.floor(t * 2) & 1) === 0);
 
-      const catBob = Math.sin(t * 2.3) * 2.2 + (s.cat.happy > 0 ? Math.sin(t * 16) * 2 : 0);
+      const catLift = s.ufo.active && s.ufo.phase > 2.0 && s.ufo.phase < 4.8 ? -26 * Math.sin(clamp((s.ufo.phase - 2.0) / 2.8, 0, 1) * Math.PI) : 0;
+      const catBob = Math.sin(t * 2.3) * 2.2 + (s.cat.happy > 0 ? Math.sin(t * 16) * 2 : 0) + catLift;
       drawSprite(api, g, (Math.floor(t * 3) & 1) ? 'spacecat_1' : 'spacecat_0', s.cat.x, s.cat.y + catBob, s.cat.flip);
+      if (catLift < -8 && (Math.floor(t * 8) & 1)) {
+        g.fillStyle = '#FFE46B';
+        g.fillRect(Math.round(s.cat.x), Math.round(s.cat.y + catBob - 10), 1, 3);
+        g.fillRect(Math.round(s.cat.x), Math.round(s.cat.y + catBob - 6), 1, 1);
+      }
 
       // Compact Maintenance Drone + cyan holo scan cone
       const droneY = s.drone.y + Math.sin(t * 4.2) * 1.8;
