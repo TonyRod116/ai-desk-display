@@ -82,6 +82,10 @@ PHOTOS_MANIFEST = 'photos.json'
 APK_NAME = 'ai-desk-tablet.apk'
 for _number_ in range(1, PHOTO_COUNT + 1):                  # the photo frame: Tony's own pictures, prepared offline, fixed names only
     _STATIC[f'/assets/photo-{_number_:02d}.jpg'] = (f'@photo-{_number_:02d}.jpg', 'image/jpeg')
+GB_CART_COUNT = 5                                           # optional local DMG-01 cartridges & pre-booted save states for the game-boy scene
+for _slot in range(GB_CART_COUNT):
+    _STATIC[f'/assets/gb-cart-{_slot}.gb'] = (f'@gb-cart-{_slot}.gb', 'application/octet-stream')
+    _STATIC[f'/assets/gb-cart-{_slot}.state'] = (f'@gb-cart-{_slot}.state', 'application/octet-stream')
 _PUBLIC = {'/login', '/login.js', '/access.css'}
 MANIFEST = 'scenes.json'
 LOOKS = ('crt', 'lcd', 'photo', 'plain', 'game')

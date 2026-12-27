@@ -687,14 +687,110 @@ test('the Game Boy replaces each exhausted week with its supplied credit balance
   assert.equal(gb.hudModel({providers:{codex}},NOW,46000).codex.text,'--','old data never displays a balance');
 });
 
-test('pressing button A or Select cycles through the 3 mini-game cartridges', () => {
-  const {scene, api} = makeScene({readings: KNOWN()});
+test('pressing button A or Select cycles through all 5 cartridges with a brief title card, synchronized controls, and B specials', () => {
+  const {scene, api, g} = makeScene({readings: KNOWN()});
   const L = gb.LAYOUT;
   assert.equal(scene.s.cartMode || 0, 0);
-  scene.poke(api, L.a.cx, L.a.cy);
-  assert.equal(scene.s.cartMode, 1);
-  scene.poke(api, L.a.cx, L.a.cy);
-  assert.equal(scene.s.cartMode, 2);
+  for (let expected = 1; expected < gb.CART_COUNT; expected++) {
+    scene.poke(api, L.a.cx, L.a.cy);
+    assert.equal(scene.s.cartMode, expected);
+    assert.ok(scene.s.cartBanner > 0, `cart ${expected} opens with title card`);
+    scene.draw(api, g);
+    // Step past banner and into active play + trigger B special
+    for (let i = 0; i < 65; i++) { scene.step(api, 1 / 30); scene.draw(api, g); }
+    assert.equal(scene.s.cartBanner, 0, `cart ${expected} title card clears`);
+    scene.poke(api, L.b.cx, L.b.cy);
+    for (let i = 0; i < 20; i++) { scene.step(api, 1 / 30); scene.draw(api, g); }
+  }
   scene.poke(api, L.select.x + 4, L.select.y + 2);
-  assert.equal(scene.s.cartMode, 0);
+  assert.equal(scene.s.cartMode, 0, 'Select wraps cleanly back to cartridge 0');
+
+  // Verify each standalone cartridge engine runs deterministically and performs core gameplay
+  const blocks = gb.createBlocksGame(101);
+  for (let i = 0; i < 400; i++) blocks.step();
+  assert.ok(blocks.score > 1200 && blocks.lines >= 4, 'blocks AI stacks and scores');
+  blocks.special();
+  assert.equal(blocks.rocket.active, true, 'blocks B special launches celebration rocket');
+
+  const shooter = gb.createShooterGame(202);
+  shooter.spawnBoss();
+  shooter.special();
+  for (let i = 0; i < 120; i++) shooter.step();
+  assert.ok(shooter.hist.length >= 20, 'shooter maintains Option trail history');
+
+  const quest = gb.createQuestGame(303);
+  quest.special();
+  for (let i = 0; i < 240; i++) quest.step();
+  assert.ok(quest.tick === 240 && quest.rupees >= 12, 'quest explores, slashes, and collects');
+  quest.startScroll(1);
+  for (let i = 0; i < 20; i++) quest.step();
+  assert.equal(quest.scroll, null, 'quest room slide-scroll finishes cleanly');
+
+  const bunny = gb.createBunnyGame(404);
+  bunny.special();
+  for (let i = 0; i < 400; i++) bunny.step();
+  assert.ok(bunny.cam > 200 && bunny.zone === 1, 'bunny platformer scrolls and advances zones');
+});
+
+test('DMG-01 emulator bridge validates private ROM descriptors, runs synthetic ROMs cleanly, and toggles full-LCD mode', async () => {
+  const GBEmu = require('../token_tv/tablet_web/gb-emu.js');
+  // Strict allowlist for private ROM descriptors in scene-game-boy.json
+  const parsed = gb.readRomSpecs({
+    roms: [
+      { slot: 1, profile: 'blocks', rom: '/assets/gb-cart-1.gb', state: '/assets/gb-cart-1.state', hudCropY: 32 },
+      { slot: 9, profile: 'blocks', rom: '/assets/gb-cart-1.gb' },
+      { slot: 2, profile: 'shooter', rom: 'https://evil.example/a.gb' },
+      { slot: 3, profile: 'quest', rom: '/assets/../secret.gb' },
+    ],
+  });
+  assert.deepEqual(Object.keys(parsed), ['1'], 'only allowlisted same-origin gb-cart slots are accepted');
+  assert.equal(parsed[1].hudCropY, 32);
+
+  // Synthetic 32 KiB DMG-01 ROM (NOP + JR -2 at 0x0100 — zero copyrighted bytes)
+  const synthRom = new Uint8Array(32768);
+  synthRom[0x0100] = 0x00;
+  synthRom[0x0101] = 0x18;
+  synthRom[0x0102] = 0xfe;
+  const emu = new GBEmu.Emulator(synthRom);
+  const fb = emu.runFrame();
+  assert.equal(fb.length, 160 * 144 * 4, 'real DMG-01 PPU outputs 160x144 RGBA frame');
+  const state = emu.serialize();
+  assert.ok(state.length > 1000, 'emulator serializes binary state');
+  const restored = GBEmu.Emulator.deserialize(synthRom, state);
+  assert.equal(restored.runFrame().length, 160 * 144 * 4, 'emulator restores cleanly from binary state');
+
+  // Verify every AI profile runs cleanly on a live emulator without throwing
+  for (const profile of ['run1', 'blocks', 'shooter', 'quest', 'run2']) {
+    const ai = gb.createEmuAI(profile);
+    const step = ai(restored);
+    assert.equal(typeof step.mask, 'number', `${profile} returns joypad bitmask`);
+    assert.equal(typeof step.reset, 'boolean', `${profile} returns reset boolean`);
+  }
+
+  // Verify scene integrates GBEmu via api.loadBytes and toggles full-LCD on START / top HUD tap
+  const prevGB = globalThis.GBEmu;
+  globalThis.GBEmu = GBEmu;
+  try {
+    const {scene, api, g} = makeScene({readings: KNOWN()});
+    api.json = {
+      ...(api.json || {}),
+      roms: [{ slot: 1, profile: 'blocks', rom: '/assets/gb-cart-1.gb', state: '/assets/gb-cart-1.state', hudCropY: 32 }],
+    };
+    api.loadBytes = async (url) => (url.endsWith('.gb') ? synthRom : state);
+    scene.init(api);
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(scene.s.roms[1].status, 'ready', 'slot 1 boots asynchronously into ready DMG-01 emulator');
+    const L = gb.LAYOUT;
+    scene.poke(api, L.a.cx, L.a.cy);
+    assert.equal(scene.s.cartMode, 1);
+    for (let i = 0; i < 20; i++) { scene.step(api, 1 / 30); scene.draw(api, g); }
+    assert.equal(scene.s.fullLcd, false);
+    scene.poke(api, L.start.x + 6, L.start.y + 2);
+    assert.equal(scene.s.fullLcd, true, 'START toggles full 160x144 uncropped LCD mode');
+    scene.draw(api, g);
+    scene.poke(api, gb.LCD.x + 80, gb.LCD.y + 10);
+    assert.equal(scene.s.fullLcd, false, 'tapping top HUD area restores Quota HUD mode');
+  } finally {
+    if (prevGB === undefined) delete globalThis.GBEmu; else globalThis.GBEmu = prevGB;
+  }
 });

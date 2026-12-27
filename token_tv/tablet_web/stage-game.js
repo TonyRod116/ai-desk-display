@@ -425,6 +425,14 @@
       if (!module) { fail('no game named ' + name); return; }
       const loadImage = (url) => new Promise((resolve) => { if (!url) { resolve(null); return; } const img = new global.Image(); const timer = setTimeout(() => resolve(null), 20000); img.onload = () => { clearTimeout(timer); resolve(img); }; img.onerror = () => { clearTimeout(timer); resolve(null); }; img.src = url; });
       const loadJson = (url) => (url ? global.fetch(url, { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null) : Promise.resolve(null));
+      const loadBytes = (url) => {
+        const local = versionedLocalUrl(url, info.resourceRevision);
+        if (!local || typeof global.fetch !== 'function') return Promise.resolve(null);
+        return global.fetch(local, { cache: 'no-cache' })
+          .then((r) => (r.ok ? r.arrayBuffer() : null))
+          .then((buf) => (buf && token === state.token && !state.dead ? new Uint8Array(buf) : null))
+          .catch(() => null);
+      };
       const [atlas, json] = await Promise.all([loadImage(state.info.atlas), loadJson(state.info.data)]);
       if (token !== state.token || state.dead) return;
       if (module.needsAtlas && !atlas) { fail('the atlas of ' + name + ' did not load'); return; }
@@ -432,7 +440,7 @@
       art.width = size[0]; art.height = size[1]; glowCanvas.width = Math.max(8, size[0] >> 1); glowCanvas.height = Math.max(8, size[1] >> 1);
       const random = seeded(0x5eed ^ name.length * 7919);
       state.api = { name, size, atlas, json, time: 0, tier: LEVELS[state.level].name, random, view: { top: 0, bottom: size[1] }, readings: () => state.readings, weather: () => state.weather,
-        mood: () => state.mood, pointer: state.pointer,
+        mood: () => state.mood, pointer: state.pointer, loadBytes,
         sprite(ctx, frameName, x, y, flip) {
           const f = json && json.frames && json.frames[frameName]; if (!f || !atlas) return false;
           if (flip) { ctx.save(); ctx.translate(Math.round(x) + f[2], Math.round(y)); ctx.scale(-1, 1); ctx.drawImage(atlas, f[0], f[1], f[2], f[3], 0, 0, f[2], f[3]); ctx.restore(); }
