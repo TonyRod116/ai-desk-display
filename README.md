@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>100% free, open-source desk display for your Claude, Codex &amp; Gemini quotas — plus live PC vitals.</strong><br>
-  Give an old tablet, a tiny ESP32 touchscreen, or a corner of your Windows desktop a better job.
+  Turn a corner of your Windows desktop, an old tablet, or a tiny ESP32 touchscreen into a living retro world that tracks your AI limits.
 </p>
 
 <p align="center">
@@ -14,166 +14,156 @@
 
 <p align="center">
   <a href="https://github.com/TonyRod116/ai-desk-display/releases/latest/download/AI-Desk-Display-Setup-x64.exe"><strong>Download for Windows</strong></a> ·
-  <a href="#five-new-16-bit-worlds">New pixel-art worlds</a> ·
-  <a href="#try-it-in-60-seconds">Try it in 60 seconds</a> ·
-  <a href="#put-it-on-your-desk">Install it for free</a> ·
-  <a href="#eight-screens-zero-boredom">NerdMiner / ESP32</a>
+  <a href="#three-ways-to-keep-it-on-your-windows-desktop">Maxi, Mini &amp; Micro</a> ·
+  <a href="#all-18-living-worlds">All 18 living worlds</a> ·
+  <a href="#why-people-leave-this-running-all-day">Why it’s great</a> ·
+  <a href="#try-it-in-60-seconds">Try in 60s</a> ·
+  <a href="#tiny-esp32-or-nerdminer-v2-yes-that-too">ESP32 / NerdMiner</a>
 </p>
 
-> I bought a NerdMiner V2 hoping it would solo-mine a Bitcoin block. Spoiler: I hit my AI usage limits a *lot* more often than I find blocks. So I fired it from mining, rescued an old tablet from a drawer, and got slightly carried away building retro pixel-art worlds for my desk.
+> I bought a NerdMiner V2 hoping it would solo-mine a Bitcoin block. Spoiler: I hit my AI usage limits a *lot* more often than I find blocks. So I fired it from mining, rescued an old tablet from a drawer, and got slightly carried away building 18 living pixel-art and scenic worlds for my desk.
 
 <p align="center">
-  <a href="docs/images/tablet-city-quota.gif"><img src="docs/images/tablet-city-quota.gif" width="360" alt="Isometric City dashboard showing Claude and Codex quotas falling as windows turn off in their towers, with CPU, GPU, memory and disk readings below"></a>
+  <a href="docs/images/tablet-city-quota.gif"><img src="docs/images/tablet-city-quota.gif" width="350" alt="Isometric City dashboard showing Claude and Codex quotas falling as windows turn off in their towers, with CPU, GPU, memory and disk readings below"></a>
 </p>
 <p align="center"><sub><b>Isometric City:</b> 1 lit window = 1% weekly quota left. Watch both towers go dark as your tokens evaporate. (The little helicopter does not judge your prompting habits. Probably.)</sub></p>
 
 ---
 
-## A little world on your Windows desktop
+## Three ways to keep it on your Windows desktop
 
-**[Download AI Desk Display for Windows](https://github.com/TonyRod116/ai-desk-display/releases/latest/download/AI-Desk-Display-Setup-x64.exe)** and open it from the Start menu. It’s free, opens straight into your scenes with sample data ready, and stays crisp at any window size — no offline error banners, no moiré pixel banding on resize, and no surprise auto-darkening at night.
+**[Download AI Desk Display for Windows](https://github.com/TonyRod116/ai-desk-display/releases/latest/download/AI-Desk-Display-Setup-x64.exe)** and open it from the Start menu. It’s completely free, opens straight into the scenes with sample data ready, and switches effortlessly between **three sizes** depending on how crowded your screen is:
 
-- **Animated view** gives you a resizable, always-on-top world with weekly and 5-hour quota bars plus countdowns underneath, an **Active scenes** picker to enable or disable any background, and full brightness 24/7. The tiny diver still hasn’t offered useful token budgeting advice.
-- **Mini** tucks three compact meters into a draggable, always-on-top panel. Subtle vertical markers on both the weekly and 5-hour bars show time left until each reset, hover gives exact countdowns, and quick arrows jump straight to the animated view or Micro.
-- **Micro** moves the meters next to the Windows clock. The fill shows weekly quota left, the vertical line shows time until the weekly reset, hovering gives the numbers, and Micro gets out of the way automatically when a fullscreen game covers that monitor.
-
-Open the app again from Start to bring back the animated view.
+### 1. Maxi — Resizable animated worlds
+An always-on-top corner window with 18 interactive scenes, weekly and 5-hour quota bars, reset countdowns, an **Active scenes** picker, crisp rendering at any window size, and full brightness 24/7. The tiny scuba diver still hasn’t offered useful token budgeting advice.
 
 <p align="center">
-  <img src="docs/images/windows-mini.png" width="348" alt="Windows Mini panel with three segmented AI quota meters, subtle vertical reset-time markers on both weekly and 5-hour bars, Maxi and Micro view arrows, and clearly labeled sample data"><br>
-  <sub>Mini, for those days when your desktop has more tabs than pixels.</sub>
+  <a href="docs/images/windows-worlds.gif"><img src="docs/images/windows-worlds.gif" width="840" alt="Four animated Windows desktop scenes side by side: Paradise Caribbean beach with soaring gulls, Orbital Deck space station, Midnight Ramen alley, and Storm Lighthouse, with sample Codex, Claude and Gemini quotas"></a><br>
+  <sub><b>Paradise</b> · <b>Orbital Deck</b> · <b>Midnight Ramen</b> · <b>Storm Lighthouse</b> — live animated view with sample readings.</sub>
 </p>
 
 <p align="center">
-  <a href="docs/images/windows-new-scenes.gif"><img src="docs/images/windows-new-scenes.gif" width="760" alt="Animated four-panel showcase of Paradise HD with soaring gulls, Orbital Deck, Midnight Ramen, and Storm Lighthouse running with sample Codex, Claude and Gemini quotas"></a><br>
-  <sub>Paradise (HD + photographic gulls) · Orbital Deck · Midnight Ramen · Storm Lighthouse. Sample readings.</sub>
+  <a href="docs/images/windows-desktop.gif"><img src="docs/images/windows-desktop.gif" width="840" alt="Four animated retro desktop scenes side by side: Isometric City, Blue Lightning fighter jet, Tidal Rush sunset wave, and Deep Blue sunken temple, with sample Codex, Claude and Gemini quotas"></a><br>
+  <sub><b>Isometric City</b> · <b>Blue Lightning</b> · <b>Tidal Rush</b> · <b>Deep Blue</b> — live animated view with sample readings.</sub>
 </p>
 
-<p align="center">
-  <a href="docs/images/windows-desktop.gif"><img src="docs/images/windows-desktop.gif" width="390" alt="Four classic animated Windows scenes from dawn to night, with segmented Claude, Codex and Gemini quota bars"></a><br>
-  <sub>Classic bundle: Isometric City at dawn · Blue Lightning by day · Tidal Rush at sunset · Deep Blue at night. Sample readings.</sub>
-</p>
+### 2. Mini &amp; 3. Micro — When your desktop has more tabs than pixels
 
-For your own quotas, use **Connect live data** from the Start menu, then switch from **Sample data** to **Live data**. Live readings come from the official clients in Ubuntu/WSL. Opt in to Gemini during setup and its readings refresh every two minutes while the console is open. [Windows setup and troubleshooting](docs/windows-desktop.md).
+| **Mini** — Draggable always-on-top bar | **Micro** — Lives right next to the Windows clock |
+| :---: | :---: |
+| <a href="docs/images/windows-mini.png"><img src="docs/images/windows-mini.png" width="380" alt="Windows Mini floating bar with Codex, Claude and Gemini segmented weekly and 5-hour meters, subtle vertical reset-time markers on both bars, and Maxi and Micro arrows"></a> | <a href="docs/images/windows-micro.png"><img src="docs/images/windows-micro.png" width="440" alt="Windows Micro meters embedded next to the Windows 11 taskbar clock showing weekly quota fill, vertical reset-time bar, 5-hour bottom dots, and exact hover tooltip"></a> |
+| Tuck three compact meters anywhere on screen and drag them wherever you want. Subtle vertical markers on **both** the weekly and 5-hour bars show time left until reset, hovering reveals exact countdowns, and the **`↗` / `↘`** arrows jump straight to **Maxi** or **Micro**. | Shrinks all three meters straight into the Windows taskbar beside the clock. The fill shows weekly quota left, the thin right vertical bar tracks time to reset, five tiny bottom dots show your 5-hour limit, hovering gives exact numbers, and it **auto-hides** whenever a fullscreen game covers that monitor. |
+
+> **Ready for your own live numbers?** Open **Connect live data** from the Start menu and switch from **Sample data** to **Live data**. Live readings come directly from the official clients in Ubuntu/WSL (opt in to Gemini during setup to refresh it every two minutes while open). [Windows setup &amp; troubleshooting](docs/windows-desktop.md).
 
 ---
 
-## Five new 16-bit worlds
+## Why people leave this running all day
 
-Every new scene is hand-crafted 16-bit hi-bit pixel art with real foreground depth occluders, four time-of-day phases (dawn, day, dusk, night), interactive tap spots, and **its own in-world quota display** — zero generic pasted-on bars:
-
-<p align="center">
-  <a href="docs/images/scenes-new-pixel-worlds.png"><img src="docs/images/scenes-new-pixel-worlds.png" width="100%" alt="Five new 16-bit pixel-art scenes side by side: Orbital Deck, Midnight Ramen, Alpine Peak, Storm Lighthouse, and Pixel Arcade with sample Claude, Codex and Gemini quotas"></a>
-</p>
-
-- **Orbital Deck** — Zero-G cupola overlooking Earth’s curved atmospheric limb, an 8-frame floating astronaut sipping zero-G coffee and inspecting the holo-globe, a space cat chasing a drifting wrench, and **vertical glass plasma quota vials** bolted into the steel pillars.
-- **Midnight Ramen** — Rainy Shinjuku back alley with 8-frame front &amp; back umbrella walkers splashing through neon puddles, a wok-flaring chef tucked behind the wooden counter, awning drip rain, and **three glowing paper chochin lanterns** that dim as your quotas drain.
-- **Alpine Peak** — Matterhorn ski village with rose-gold alpenglow, twin Swiss aerial gondolas gliding into the timber station, carving skiers kicking up snow, a patrolling snowcat at dusk, a St. Bernard greeting a lantern hiker, and **circular lift-status medallion beacons**.
-- **Storm Lighthouse** — Physically rotating **360° dual 180° Fresnel beams** scattering off storm clouds and sea spray, a fishing trawler flashing Morse signals behind the sea stacks, a breaching whale, and **three brass harbor parapet oil lanterns**.
-- **Pixel Arcade** — 1994 Akihabara game center with three live CRT mini-games, a working UFO catcher claw, a strolling visitor behind the candy cabinets, glowing coin-slot LEDs, and **backlit cabinet marquee quotas**.
-
----
-
-## Scenic &amp; atmospheric worlds, rebuilt
-
-The photographic and video scenes got a major visual overhaul too — sharper renders, real depth occlusion behind skyscrapers, and way more micro-life to notice while your build finishes:
-
-<p align="center">
-  <a href="docs/images/scenes-scenic-worlds.png"><img src="docs/images/scenes-scenic-worlds.png" width="100%" alt="Four upgraded scenic worlds side by side: HD Paradise with realistic soaring seagulls, Infinite Express night train, Violet Horizon cyberpunk skyline, and Cyberpunk City with bridge quota lamps"></a>
-</p>
-
-- **Paradise (HD)** — Rebuilt from a crisp high-resolution Caribbean beach photo (zero GIF pixelation) with rolling turquoise surf, seabed caustics, gently rocking sailboat, and **HiDPI 8-frame photographic herring gulls** gliding in natural coastal flocks.
-- **Infinite Express** — Horizons and distant mountains now stay **rock-steady vertically** with sub-pixel horizontal parallax while only the mahogany sleeper cabin feels the rhythmic **"traca-traca" rail-joint suspension**, complete with passing railway catenary masts, sagging overhead power lines, window glass lamp reflections, and water-glass ripples.
-- **Violet Horizon** — Five non-pixel studio passes: volumetric twilight searchlights cleanly occluded behind the twin obsidian towers, a rotating cyan/magenta holographic orbital ring in the canyon, glass express elevators, rooftop beacons, mid-skyline aerial traffic, and orbiting ring dust.
-- **Cyberpunk City, Cozy Mountain Home &amp; Peaceful House** — Added volumetric skyline beams, neon river shimmer, fireflies/sunlit window dust motes, and twinkling night horizons alongside the existing wildlife and bridge quota lamps.
-
----
-
-## Why put this on your desk?
-
-| What you get | Why it’s actually useful |
+| Advantage | What it actually does for you |
 | :--- | :--- |
-| **Live AI quotas at a glance** | Weekly remaining **%** and reset countdowns for **Claude**, **Codex**, and **Gemini** (via Google Antigravity on the tablet and Windows). See available **5-hour limits**, **saved resets** on supported displays, and Codex **extra credits** when your week hits zero. |
-| **Live PC vitals on the dock** | CPU &amp; GPU load and temps, RAM usage, free disk space, and top active apps — without sacrificing a monitor. |
-| **Pick your desk toy** | Use the **Windows app** (Animated, Mini, or Micro), an **old tablet** (browser or offline-ready Android app), or a **NerdMiner V2 / ESP32 touchscreen**. The **GeekMagic SmallTV Ultra** works too. |
-| **18+ living pixel &amp; scenic worlds** | Tap the clock for **Picture Mode**, toggle which backgrounds stay active, sync lighting to sunrise/sunset &amp; optional weather, and poke scenes to trigger hidden reactions. Optional night dimming stays **off by default**. |
-| **Built for real Wi-Fi** | Holds steady across brief hiccups instead of flashing blanks, and shows honest dashes if data is actually missing (unknown is *never* faked as `0%`). |
-| **Actually free &amp; 100% local** | **MIT-licensed**, zero subscriptions, zero cloud relay, zero extra API keys. Uses the Claude Code / Codex CLI / Antigravity (`agy`) logins already on your machine. |
+| **Every AI limit in one glance** | Tracks weekly remaining **%**, **5-hour limits**, exact reset countdowns, visual **reset-time pace markers**, saved resets, and Codex **extra credits** when your week hits zero — across **Claude**, **Codex**, and **Gemini**. |
+| **Zero-space modes on Windows** | Keep **Maxi** running in a corner when you want eye candy, collapse to the floating **Mini** bar while coding, or park **Micro** beside the Windows clock so it costs zero desktop real estate. |
+| **18 living, interactive worlds** | Each world builds your quotas *into* the scene itself — lit skyscraper windows, glowing ramen lanterns, zero-G plasma vials, arcade marquees, lighthouse oil lamps, fighting-game health bars — and reacts with little Easter eggs when you tap it. |
+| **Live PC vitals included** | CPU &amp; GPU load and temps, RAM usage (with one-tap idle-app cleanup), free disk space, network speed, and top active apps — right on the dock without wasting a whole monitor. |
+| **Works on every screen you own** | Run it on **Windows**, stand an **old tablet** upright (browser or offline-cached Android app), flash a **NerdMiner V2 / ESP32 touchscreen**, or point a **GeekMagic SmallTV Ultra** at it. |
+| **Honest, reliable &amp; crisp** | Smoothly rides out brief Wi-Fi hiccups without flashing blanks, never fakes missing readings as `0%` (unknown stays `—`), stays crisp at every resize, and keeps optional night dimming **off by default**. |
+| **Actually $0 &amp; 100% local** | **MIT-licensed**, zero subscriptions, zero cloud relay, zero extra API keys to paste. Reads straight from the official Claude Code, Codex CLI, and Antigravity (`agy`) sessions already on your PC. |
 
 ---
 
-## One old tablet, zero wasted space
+## All 18 living worlds
 
-Stand an old tablet upright on your desk, open the page (or install the optional Android app so scenes stay cached offline), and **tap the clock** whenever you want to hide the dock and enjoy **Picture Mode**.
+Pick one favorite, let the time of day set the mood, or toggle your own playlist in **Choose active scenes**. Click any gallery below to inspect full resolution:
 
+### Hand-crafted 16-bit pixel worlds
 <p align="center">
-  <a href="docs/images/tablet-picture-tidal-rush.gif"><img src="docs/images/tablet-picture-tidal-rush.gif" width="46%" alt="Tidal Rush in picture mode: a 90s-2000s arcade pixel-art wave swells, breaks and sends backlit turquoise foam across the barrel"></a>
-  <a href="docs/images/tablet-tidal-rush.png"><img src="docs/images/tablet-tidal-rush.png" width="46%" alt="Tidal Rush on the tablet dashboard with sample Claude and Codex quotas and PC vitals beneath the wave"></a>
+  <a href="docs/images/gallery-pixel-worlds.png"><img src="docs/images/gallery-pixel-worlds.png" width="100%" alt="Six 16-bit pixel-art worlds side by side: Orbital Deck, Midnight Ramen, Alpine Peak, Storm Lighthouse, Pixel Arcade, and Deep Blue"></a>
 </p>
-<p align="center"><b>Tidal Rush</b> — Picture mode &amp; live dashboard<br><sub>90s–2000s arcade barrel water at sunset, now with a 4-beat biomechanical pop-up and twin-rail spray. Your tokens may be sinking, but at least this guy is having a great day.</sub></p>
 
-<p align="center">
-  <a href="docs/images/tablet-isometric-weather.gif"><img src="docs/images/tablet-isometric-weather.gif" width="46%" alt="Isometric City changing from daylight to rain and night"></a>
-  <a href="docs/images/tablet-picture-peaceful-house.gif"><img src="docs/images/tablet-picture-peaceful-house.gif" width="46%" alt="Peaceful House, with waves rolling in beyond the window"></a>
-</p>
-<p align="center"><b>Isometric City (live time &amp; weather) · Peaceful House</b></p>
+- **Orbital Deck** — Zero-G cupola overlooking Earth’s glowing horizon, a floating astronaut sipping coffee beside a holo-globe, a space cat chasing a drifting wrench, and **glass plasma quota vials** bolted into the steel pillars.
+- **Midnight Ramen** — Rainy Shinjuku back alley with umbrella walkers splashing through neon puddles, a wok-flaring chef behind the timber counter, and **glowing paper chochin lanterns** that dim as quotas drain.
+- **Alpine Peak** — Matterhorn ski village at rose-gold alpenglow with twin Swiss aerial gondolas, carving skiers, a patrolling snowcat, a St. Bernard greeting a lantern hiker, and **circular lift-status medallion beacons**.
+- **Storm Lighthouse** — Rotating **360° dual Fresnel beams** slicing through storm clouds and sea spray, a Morse-signaling fishing trawler, a breaching whale, and **three brass harbor oil lanterns**.
+- **Pixel Arcade** — 1994 Akihabara game center with three live CRT mini-games, a working UFO catcher claw, a strolling arcade visitor, and **backlit cabinet marquee quotas**.
+- **Deep Blue** — Bioluminescent sunken temple reef with water-refraction caustics, scuba diver with a sweeping dive light, jellyfish, dolphin, sea turtle, and **submerged illuminated quota chambers**.
 
+### Retro arcade worlds
 <p align="center">
-  <a href="docs/images/tablet-picture-token-run.gif"><img src="docs/images/tablet-picture-token-run.gif" width="46%" alt="Token Run, a retro drive along a palm-lined coast"></a>
-  <a href="docs/images/tablet-picture-blue-lightning.gif"><img src="docs/images/tablet-picture-blue-lightning.gif" width="46%" alt="Blue Lightning, a jet banking above fields under a moving cloud ceiling"></a>
+  <a href="docs/images/gallery-arcade-worlds.png"><img src="docs/images/gallery-arcade-worlds.png" width="100%" alt="Six retro arcade worlds side by side: Isometric City, Tidal Rush, Blue Lightning, Token Run, Versus, and Game Boy"></a>
 </p>
-<p align="center"><b>Token Run · Blue Lightning</b></p>
 
-<p align="center">
-  <a href="docs/images/tablet-picture-underwater.gif"><img src="docs/images/tablet-picture-underwater.gif" width="46%" alt="Deep Blue, a 16-bit sunken temple reef with real water-refraction caustics, scuba diver, dolphin, sea turtle and hidden illuminated chambers"></a>
-  <a href="docs/images/tablet-picture-versus.gif"><img src="docs/images/tablet-picture-versus.gif" width="46%" alt="Versus, an arcade pixel-art fighting stage driven by live quota bars"></a>
-</p>
-<p align="center"><b>Deep Blue · Versus</b></p>
+- **Isometric City** — Living skyline where **1 lit tower window = 1% weekly quota**, complete with traffic, a patrolling helicopter, and full day, night, and live-weather cycles.
+- **Tidal Rush** — 90s–2000s arcade barrel wave at sunset with a fluid surfer popping up and carving through backlit turquoise spray. Your tokens may be sinking, but at least this guy is having a great day.
+- **Blue Lightning** — Classic handheld-style fighter jet banking low over scrolling fields, enemy jets, explosions, and a drifting cloud ceiling.
+- **Token Run** — Palm-lined coastal arcade racer with dual dashboard quota gauges, headlights at dusk, and endless horizon curves.
+- **Versus** — Arcade fighting stage driven by your live quotas — run out of tokens and your fighter literally gets **K.O.’d** (surprisingly effective reminder to go make coffee).
+- **Game Boy** — Nostalgic pea-green dot-matrix LCD bezel with segmented quota bars, reset hearts, and crisp handheld charm.
 
+### Scenic &amp; atmospheric worlds
 <p align="center">
-  <a href="docs/images/tablet-background-picker.png"><img src="docs/images/tablet-background-picker.png" width="380" alt="The refreshed background picker showing Auto time-of-day, Auto rotate, Choose active scenes button, and scene tiles"></a>
+  <a href="docs/images/gallery-scenic-worlds.png"><img src="docs/images/gallery-scenic-worlds.png" width="100%" alt="Six scenic and atmospheric worlds side by side: Paradise beach, Infinite Express train window, Violet Horizon synthwave towers, Cyberpunk City, Cozy Mountain Home, and Peaceful House"></a>
 </p>
-<p align="center"><sub>Swipe between scenes, pick exactly which backgrounds stay active, rotate automatically, or let the time of day set the mood.<br>
-<b>Tip:</b> try tapping the scenes too — they react! Launch meteors or wave at the astronaut in Orbital Deck, flare the ramen chef’s wok, drop the arcade UFO claw, trigger a lighthouse flare, or interrupt the little fish meeting in Deep Blue.</sub></p>
+
+- **Paradise** — Sharp Caribbean beach with rolling turquoise surf, gentle seabed caustics, a rocking sailboat, and coastal seagulls gliding overhead.
+- **Infinite Express** — Mahogany sleeper-train window across dawn, day, dusk, and starry night: rock-steady mountain horizons outside while the cabin rocks softly with rhythmic rail-joint suspension and passing railway poles.
+- **Violet Horizon** — Twilight synthwave skyline with volumetric searchlights gliding behind obsidian towers, a rotating holographic orbital ring, glass express elevators, and aerial traffic.
+- **Cyberpunk City** — Rain-slicked neon megacity with drifting hovercraft, volumetric skyline beams, and glowing bridge quota lamps.
+- **Cozy Mountain Home** — Floor-to-ceiling cabin glass overlooking misty mountain peaks, drifting clouds, and fireflies across all four times of day.
+- **Peaceful House** — Open oceanfront French doors with rolling waves, sunlit dust motes by day, and a moonlit shimmering sea at night.
+
+### Curate your playlist &amp; poke the scenes
+<p align="center">
+  <a href="docs/images/tablet-background-picker.png"><img src="docs/images/tablet-background-picker.png" width="360" alt="Background picker showing Auto time-of-day, Auto rotate, Choose active scenes button, and scene preview tiles"></a>
+</p>
+<p align="center"><sub>Enable or disable any scene in <b>Choose active scenes</b>, rotate automatically, follow the time of day, or tap the clock for full-screen <b>Picture Mode</b>.<br>
+<b>Tip — tap the scenes too!</b> Launch meteors or wave at the astronaut in Orbital Deck, flare the ramen chef’s wok, drop the arcade UFO claw, fire a lighthouse flare, or interrupt the little fish meeting in Deep Blue.</sub></p>
 
 ---
 
-## Eight screens, zero boredom
+## Give an old tablet a second life
 
-**Got a NerdMiner V2 or compatible ESP32 touchscreen?** Load up to **eight animated scenes**, tap to switch, or auto-rotate every 30 or 60 minutes.
-
-In **Versus**, whoever runs out of quota literally gets **knocked out**. Turns out watching your AI get K.O.’d is a surprisingly effective reminder to go make coffee.
+Stand an unused tablet upright on your desk, open the page in any browser (or install the optional Android app so scenes stay cached offline), and **tap the clock** whenever you want to hide the dock for full-screen **Picture Mode**.
 
 <p align="center">
-  <a href="docs/images/game-boy.gif"><img src="docs/images/game-boy.gif" width="36%" alt="Game Boy: green LCD-style quota bars and reset hearts"></a>
-  <a href="docs/images/paradise.gif"><img src="docs/images/paradise.gif" width="36%" alt="Paradise: waves rolling onto a beach beneath the quota cards"></a>
+  <a href="docs/images/tablet-picture-tidal-rush.gif"><img src="docs/images/tablet-picture-tidal-rush.gif" width="46%" alt="Tidal Rush in Picture Mode on a tablet: arcade sunset wave and surfer"></a>
+  <a href="docs/images/tablet-tidal-rush.png"><img src="docs/images/tablet-tidal-rush.png" width="46%" alt="Tidal Rush on the tablet dashboard with Claude and Codex quotas plus live CPU, GPU, RAM and disk vitals"></a>
 </p>
-<p align="center"><b>Game Boy · Paradise</b></p>
-<p align="center">
-  <a href="docs/images/code-forge.gif"><img src="docs/images/code-forge.gif" width="36%" alt="Neon City: a cyberpunk skyline with quota lights under the bridge"></a>
-  <a href="docs/images/surf.gif"><img src="docs/images/surf.gif" width="36%" alt="Tidal Rush: a pixel surfer riding a curling wave at sunset"></a>
-</p>
-<p align="center"><b>Neon City · Tidal Rush</b></p>
-<p align="center">
-  <a href="docs/images/dials.gif"><img src="docs/images/dials.gif" width="36%" alt="Token Run: a coastal arcade racer with two quota gauges"></a>
-  <a href="docs/images/arcade.gif"><img src="docs/images/arcade.gif" width="36%" alt="Versus: Claude and Codex as arcade fighters with quota life bars"></a>
-</p>
-<p align="center"><b>Token Run · Versus</b></p>
-<p align="center">
-  <a href="docs/images/cockpit.gif"><img src="docs/images/cockpit.gif" width="36%" alt="Platform: a side-scrolling platform game with a quota HUD"></a>
-  <a href="docs/images/countdown.gif"><img src="docs/images/countdown.gif" width="36%" alt="City: an isometric skyline with quota windows and traffic"></a>
-</p>
-<p align="center"><b>Platform · City</b></p>
+<p align="center"><b>Picture Mode &amp; Full Tablet Dashboard</b> — tap the clock to toggle between clean wall art and full AI + PC telemetry.</p>
 
-Use just the tablet, just the tiny screen, or run both together — the tablet even includes a remote control page to switch and reorder scenes in the [screen library](docs/board-control.md).
+<p align="center">
+  <a href="docs/images/tablet-isometric-weather.gif"><img src="docs/images/tablet-isometric-weather.gif" width="46%" alt="Isometric City smoothly shifting through daylight, rain and night"></a>
+  <a href="docs/images/tablet-picture-blue-lightning.gif"><img src="docs/images/tablet-picture-blue-lightning.gif" width="46%" alt="Blue Lightning jet banking over fields in Picture Mode"></a>
+</p>
+<p align="center"><b>Isometric City (live time &amp; weather) · Blue Lightning (Picture Mode)</b></p>
 
-<sub>Previews use synthetic sample data. The weather clip speeds through a simulated day. A few scenic photo/video scenes use optional local artwork you supply — see the [artwork notes](ASSETS.md).</sub>
+---
+
+## Tiny ESP32 or NerdMiner V2? Yes, that too.
+
+Got a **NerdMiner V2** or compatible **ESP32 touchscreen** sitting on your desk? Load up to **eight animated scenes**, tap to switch, auto-rotate every 30 or 60 minutes, or control the tiny screen remotely from your tablet’s [screen library](docs/board-control.md).
+
+<p align="center">
+  <a href="docs/images/game-boy.gif"><img src="docs/images/game-boy.gif" width="23%" alt="Game Boy: green LCD-style quota bars and reset hearts"></a>
+  <a href="docs/images/paradise.gif"><img src="docs/images/paradise.gif" width="23%" alt="Paradise: waves rolling onto a beach beneath quota cards"></a>
+  <a href="docs/images/code-forge.gif"><img src="docs/images/code-forge.gif" width="23%" alt="Neon City: cyberpunk skyline with quota lights under the bridge"></a>
+  <a href="docs/images/surf.gif"><img src="docs/images/surf.gif" width="23%" alt="Tidal Rush: pixel surfer riding a curling wave at sunset"></a>
+</p>
+<p align="center">
+  <a href="docs/images/dials.gif"><img src="docs/images/dials.gif" width="23%" alt="Token Run: coastal arcade racer with two quota gauges"></a>
+  <a href="docs/images/arcade.gif"><img src="docs/images/arcade.gif" width="23%" alt="Versus: Claude and Codex as arcade fighters with quota life bars"></a>
+  <a href="docs/images/cockpit.gif"><img src="docs/images/cockpit.gif" width="23%" alt="Platform: side-scrolling platform game with a quota HUD"></a>
+  <a href="docs/images/countdown.gif"><img src="docs/images/countdown.gif" width="23%" alt="City: isometric skyline with quota windows and traffic"></a>
+</p>
+<p align="center"><sub><b>Top:</b> Game Boy · Paradise · Neon City · Tidal Rush &nbsp;|&nbsp; <b>Bottom:</b> Token Run · Versus · Platform · City</sub></p>
+
+<sub>All previews use synthetic sample data. The weather clip speeds through a simulated day. A few optional photo/video scenes use local artwork you supply — see the [artwork notes](ASSETS.md).</sub>
 
 ---
 
 ## Try it in 60 seconds
 
-**No hardware, no login, no account needed.** Spin up nine live animated worlds (**Isometric City**, **Blue Lightning**, **Tidal Rush**, **Deep Blue**, plus the five new 16-bit worlds **Orbital Deck**, **Midnight Ramen**, **Alpine Peak**, **Storm Lighthouse**, and **Pixel Arcade**) with sample data right in your browser. Requires Git and Python 3.10+ (on Windows, run inside Ubuntu/WSL).
+**No hardware, no login, no account needed.** Spin up nine live animated worlds (**Isometric City**, **Blue Lightning**, **Tidal Rush**, **Deep Blue**, **Orbital Deck**, **Midnight Ramen**, **Alpine Peak**, **Storm Lighthouse**, and **Pixel Arcade**) right in your browser with sample data. Requires Git and Python 3.10+ (on Windows, run inside Ubuntu/WSL).
 
 ```bash
 git clone https://github.com/TonyRod116/ai-desk-display.git
@@ -194,7 +184,7 @@ python scripts/prepare_game_arcade.py --out preview/scenes --manifest
 python scripts/sample_tablet.py --scenes preview/scenes
 ```
 
-Then open **[http://127.0.0.1:18861/](http://127.0.0.1:18861/)**, tap the clock for Picture Mode, and switch scenes in the top bar.
+Then open **[http://127.0.0.1:18861/](http://127.0.0.1:18861/)**, tap the clock for Picture Mode, and switch worlds in the top bar.
 
 Want a contact sheet of all tiny-screen scenes? Run `python scripts/render_gallery.py --out preview` and open `preview/gallery.png`.
 
@@ -202,14 +192,14 @@ Want a contact sheet of all tiny-screen scenes? Run `python scripts/render_galle
 
 ## Put it on your desk
 
-AI Desk Display is **completely free** — no paywalls, no accounts to create. Live numbers come directly from the Claude Code, Codex CLI, or Antigravity (`agy`) logins you’re already signed into.
+AI Desk Display is **completely free** — no paywalls, no accounts to create. Live numbers come straight from the Claude Code, Codex CLI, or Antigravity (`agy`) logins already on your computer.
 
-1. **Connect your PC** — Sign in to Claude Code, the Codex CLI, or both, and follow the [computer setup guide](docs/setup.md) to start the local monitor and readers. For **Gemini** quotas on the tablet, run `python scripts/install_gemini_statusline.py` once to hook into Antigravity’s local `statusLine` metadata (read-only, zero credentials stored).
+1. **Connect your PC** — Sign in to Claude Code, Codex CLI, or both, and follow the [computer setup guide](docs/setup.md) to start the local monitor and readers. For **Gemini** quotas on the tablet, run `python scripts/install_gemini_statusline.py` once to read Antigravity’s local `statusLine` metadata (read-only, zero credentials stored).
 2. **Pick your display:**
-   - **Tablet:** follow the [tablet guide](docs/tablet.md) to connect over Wi-Fi, plus the optional [Android app](docs/tablet-app.md) if you want full-screen offline scene caching.
-   - **Windows:** run the [desktop installer](#a-little-world-on-your-windows-desktop). It can use its bundled monitor or a current checkout's local monitor.
-   - **ESP32 / NerdMiner V2:** check your exact board in the [hardware guide](docs/hardware.md) and flash via the [firmware guide](firmware/board/README.md) *(note: flashing replaces whatever was on the board, including the miner)*.
-   - **GeekMagic SmallTV Ultra:** has [its own setup guide](docs/smalltv-ultra.md) — no firmware flashing required.
+   - **Windows desktop (Maxi, Mini &amp; Micro):** run the [Windows installer](#three-ways-to-keep-it-on-your-windows-desktop). Works with its bundled monitor or your local checkout.
+   - **Old tablet:** follow the [tablet guide](docs/tablet.md) to connect over Wi-Fi, plus the optional [Android app](docs/tablet-app.md) for full-screen offline scene caching.
+   - **ESP32 / NerdMiner V2:** check your exact board in the [hardware guide](docs/hardware.md) and flash via the [firmware guide](firmware/board/README.md) *(flashing replaces whatever was on the board, including the miner)*.
+   - **GeekMagic SmallTV Ultra:** follow [its own setup guide](docs/smalltv-ultra.md) — no firmware flashing required.
 
 ### Privacy &amp; local network
 
@@ -219,11 +209,11 @@ Everything runs on **your own machine and local Wi-Fi**. Quota readers use the o
 
 ## Make it yours
 
-Want a different color palette, a custom retro scene, or support for some weird screen sitting in your closet? Point your favorite AI coding assistant at this repo and say:
+Want a different color palette, a custom retro world, or support for some weird screen sitting in your closet? Point your favorite AI coding assistant at this repo and say:
 
 > *“Fit this to my screen and show me a preview with sample data.”*
 
-Check out the [tablet guide](docs/tablet.md) and [flight scene guide](docs/tablet-blue-lightning.md) for examples. If you get it running on something unexpected (or build a cooler scene), **[show it off in an issue](https://github.com/TonyRod116/ai-desk-display/issues)**!
+Check out the [tablet guide](docs/tablet.md) and [flight scene guide](docs/tablet-blue-lightning.md) for examples. If you get it running on something unexpected (or build a cooler world), **[show it off in an issue](https://github.com/TonyRod116/ai-desk-display/issues)**!
 
 ---
 
