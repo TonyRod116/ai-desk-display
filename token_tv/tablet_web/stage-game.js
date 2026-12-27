@@ -46,6 +46,14 @@
     const w = nw * scale, h = nh * scale;
     return { scale, x: (viewW - w) / 2, y: 0, w, h };
   }
+  /** How strongly to draw synthetic scanlines / pixel grids: off in resizable desktop windows and at fractional/small scales where they moiré. */
+  function gridStrength(pps, desktop) {
+    if (desktop) return 0;
+    const scale = Math.min(pps[0], pps[1]);
+    if (!finite(scale) || scale < 2.75) return 0;
+    const err = Math.abs(scale - Math.round(scale));
+    return clamp((scale - 2.75) / 0.75, 0, 1) * clamp(1 - err / 0.18, 0, 1);
+  }
   /** The art rows that stay visible above the glass dock (the page's area), and the whole picture when the dock is gone. */
   function visibleRows(layout, nh, areaBottom, viewH) {
     const bottom = clamp(areaBottom, 0, viewH);
@@ -113,32 +121,42 @@
     '#else',
     'precision mediump float;',
     '#endif',
-    'varying vec2 uv; uniform sampler2D base, glow; uniform vec2 native; uniform vec4 pixelRect; uniform float fx, time, mode;',
+    'varying vec2 uv; uniform sampler2D base, glow; uniform vec2 native, pps; uniform vec4 pixelRect; uniform float fx, time, mode, grid;',
     'void main(){',
-    '  vec2 a = uv * native; vec2 cell = floor(a); vec2 f = fract(a);',
-    '  vec2 px = (cell + 0.5) / native;',
+    '  vec2 a = uv * native; vec2 f = fract(a);',
+    '  vec2 s = a - 0.5;',
+    '  vec2 px = (floor(s) + 0.5 + clamp((fract(s) - 0.5) * max(pps, vec2(1.0)) + 0.5, 0.0, 1.0)) / native;',
     '  bool screen = a.x >= pixelRect.x && a.y >= pixelRect.y && a.x < pixelRect.x + pixelRect.z && a.y < pixelRect.y + pixelRect.w;',
     '  vec3 c = texture2D(base, mode > 2.5 && mode < 3.5 && !screen ? uv : px).rgb;',
     '  if (mode > 3.5) {',
-    '    float beam = 1.0 - 0.16 * smoothstep(0.5, 1.0, abs(f.y - 0.5) * 2.0);',
+    '    float beam = 1.0 - 0.16 * grid * smoothstep(0.5, 1.0, abs(f.y - 0.5) * 2.0);',
     '    vec2 q = uv * 2.0 - 1.0; c *= beam * (1.0 - 0.07 * dot(q, q) * 0.5);',
     '    gl_FragColor = vec4(c, 1.0); return;',
     '  }',
     '  if (mode > 2.5) {',
-    '    if (screen) { vec2 e = smoothstep(0.0, 0.32, f) * (1.0 - smoothstep(0.68, 1.0, f)); c *= mix(0.68, 1.0, e.x * e.y); }',
+    '    if (screen && grid > 0.01) { vec2 e = smoothstep(0.0, 0.32, f) * (1.0 - smoothstep(0.68, 1.0, f)); c *= mix(1.0 - 0.32 * grid, 1.0, e.x * e.y); }',
     '    gl_FragColor = vec4(c, 1.0); return;',
     '  }',
     '  if (mode > 1.5) { gl_FragColor = vec4(c, 1.0); return; }',
-    '  if (mode > 0.5) { vec2 e = smoothstep(0.0, 0.16, f) * smoothstep(1.0, 0.84, f); c *= mix(0.80, 1.0, e.x * e.y); if (fx > 1.5) c += texture2D(glow, uv).rgb * 0.10; vec2 q2 = uv * 2.0 - 1.0; c *= 1.0 - 0.10 * dot(q2, q2) * 0.5; gl_FragColor = vec4(c, 1.0); return; }',
-    '  if (fx > 0.5) { vec2 o = vec2(1.0 / native.x, 0.0); c = c * 0.76 + (texture2D(base, px - o).rgb + texture2D(base, px + o).rgb) * 0.12; }',
-    '  float dy = abs(f.y - 0.5) * 2.0; float beam = 1.0 - 0.34 * smoothstep(0.42, 1.0, dy);',
-    '  float dx = abs(f.x - 0.5) * 2.0; beam *= 1.0 - 0.08 * smoothstep(0.62, 1.0, dx);',
-    '  float m = mod(gl_FragCoord.x, 3.0); vec3 mask = vec3(m < 1.0 ? 1.0 : 0.88, (m >= 1.0 && m < 2.0) ? 1.0 : 0.88, m >= 2.0 ? 1.0 : 0.88);',
-    '  c *= beam * mask * 1.14;',
-    '  if (fx > 1.5) c += texture2D(glow, uv).rgb * 0.30;',
+    '  if (mode > 0.5) {',
+    '    if (grid > 0.01) { vec2 e = smoothstep(0.0, 0.16, f) * smoothstep(1.0, 0.84, f); c *= mix(1.0 - 0.20 * grid, 1.0, e.x * e.y); }',
+    '    if (fx > 1.5) c += texture2D(glow, uv).rgb * 0.10;',
+    '    vec2 q2 = uv * 2.0 - 1.0; c *= 1.0 - 0.10 * dot(q2, q2) * 0.5;',
+    '    gl_FragColor = vec4(c, 1.0); return;',
+    '  }',
+    '  if (fx > 0.5 && grid > 0.01) { vec2 o = vec2(1.0 / native.x, 0.0); c = mix(c, c * 0.76 + (texture2D(base, px - o).rgb + texture2D(base, px + o).rgb) * 0.12, grid); }',
+    '  if (grid > 0.01) {',
+    '    float dy = abs(f.y - 0.5) * 2.0; float beam = 1.0 - 0.34 * grid * smoothstep(0.42, 1.0, dy);',
+    '    float dx = abs(f.x - 0.5) * 2.0; beam *= 1.0 - 0.08 * grid * smoothstep(0.62, 1.0, dx);',
+    '    float m = mod(gl_FragCoord.x, 3.0); vec3 mask = mix(vec3(1.0), vec3(m < 1.0 ? 1.0 : 0.88, (m >= 1.0 && m < 2.0) ? 1.0 : 0.88, m >= 2.0 ? 1.0 : 0.88), grid);',
+    '    c *= beam * mask * mix(1.0, 1.14, grid);',
+    '  }',
+    '  if (fx > 1.5) c += texture2D(glow, uv).rgb * (grid > 0.01 ? 0.30 : 0.16);',
     '  vec2 q = uv * 2.0 - 1.0; c *= 1.0 - 0.16 * dot(q, q) * 0.5;',
-    '  float roll = smoothstep(0.0, 0.5, 1.0 - abs(fract(uv.y * 1.0 - time * 0.05) - 0.5) * 2.0); c *= 1.0 + 0.018 * roll;',
-    '  c *= 1.0 + 0.010 * sin(time * 47.0);',
+    '  if (grid > 0.01) {',
+    '    float roll = smoothstep(0.0, 0.5, 1.0 - abs(fract(uv.y * 1.0 - time * 0.05) - 0.5) * 2.0); c *= 1.0 + 0.018 * grid * roll;',
+    '    c *= 1.0 + 0.010 * grid * sin(time * 47.0);',
+    '  }',
     '  gl_FragColor = vec4(c, 1.0);',
     '}'].join('\n');
 
@@ -184,7 +202,7 @@
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); return t; };
         const u = (n) => gl.getUniformLocation(program, n);
-        state.gl = { gl, program, base: tex(0, gl.NEAREST), glow: tex(1, gl.LINEAR), linear: false, u: { rect: u('rect'), native: u('native'), pixelRect: u('pixelRect'), fx: u('fx'), time: u('time'), mode: u('mode'), base: u('base'), glow: u('glow') } };
+        state.gl = { gl, program, base: tex(0, gl.LINEAR), glow: tex(1, gl.LINEAR), u: { rect: u('rect'), native: u('native'), pps: u('pps'), pixelRect: u('pixelRect'), fx: u('fx'), time: u('time'), mode: u('mode'), grid: u('grid'), base: u('base'), glow: u('glow') } };
         gl.uniform1i(state.gl.u.base, 0); gl.uniform1i(state.gl.u.glow, 1);
         canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); state.gl = null; note('WebGL context lost'); });
         canvas.addEventListener('webglcontextrestored', () => { state.gl = null; initGL(); });
@@ -215,44 +233,45 @@
       const post = state.module && state.module.post;
       const handheld = post === 'handheld';
       const pixelRect = handheld && typeof state.module.pixelRect === 'function' ? state.module.pixelRect(state.api) : [0, 0, 0, 0];
+      const desktop = !!(doc && doc.body && doc.body.classList && doc.body.classList.contains('desktop-view'));
       if (t && t.gl) {
         const gl = t.gl;
         sizeCanvas();
         gl.viewport(0, 0, canvas.width, canvas.height);
         gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.base);
-        if (t.linear !== handheld) {
-          const filter = handheld ? gl.LINEAR : gl.NEAREST;
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
-          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
-          t.linear = handheld;
-        }
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, art);
         if (level.fx > 1 && post !== 'plain' && post !== 'crt-clear' && !handheld) {
           gg.imageSmoothingEnabled = true; gg.filter = 'blur(1.5px)'; gg.drawImage(art, 0, 0, glowCanvas.width, glowCanvas.height); gg.filter = 'none';
           gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.glow); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, glowCanvas);
         }
+        const ppsX = Math.max(0.25, (l.w / w) * canvas.width / nw);
+        const ppsY = Math.max(0.25, (l.h / h) * canvas.height / nh);
         gl.uniform4f(t.u.rect, l.x / w, l.y / h, l.w / w, l.h / h);
         gl.uniform4f(t.u.pixelRect, ...pixelRect);
-        gl.uniform2f(t.u.native, nw, nh); gl.uniform1f(t.u.fx, level.fx); gl.uniform1f(t.u.time, state.time % 1000);
+        gl.uniform2f(t.u.native, nw, nh); gl.uniform2f(t.u.pps, ppsX, ppsY);
+        gl.uniform1f(t.u.fx, level.fx); gl.uniform1f(t.u.time, state.time % 1000);
+        gl.uniform1f(t.u.grid, gridStrength([ppsX, ppsY], desktop));
         gl.uniform1f(t.u.mode, post === 'crt-clear' ? 4 : handheld ? 3 : post === 'lcd' ? 1 : post === 'plain' ? 2 : 0);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
         return 'webgl';
       }
-      // CSS fallback: smooth the casing, then add crisp LCD pixels and their fine grid only over the screen.
+      // CSS fallback: smooth scaling when non-integer or in desktop view so fractional resizes never moiré.
+      const dpr = clamp(global.devicePixelRatio || 1, 1, 2);
+      const cssGridOn = gridStrength([l.scale * dpr, l.scale * dpr], desktop) > 0.01;
       if (!state.cssArt) {
-        state.cssArt = art; Object.assign(art.style, { position: 'absolute', imageRendering: 'pixelated', pointerEvents: 'none' });
+        state.cssArt = art; Object.assign(art.style, { position: 'absolute', imageRendering: cssGridOn ? 'pixelated' : 'auto', pointerEvents: 'none' });
         const overlay = doc.createElement('div'); overlay.setAttribute('aria-hidden', 'true'); state.cssOverlay = overlay;
         Object.assign(overlay.style, { position: 'absolute', inset: '0', pointerEvents: 'none' });
         canvas.style.display = 'none'; container.append(art, overlay);
       }
-      Object.assign(art.style, { left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px', opacity: '1', imageRendering: handheld ? 'auto' : 'pixelated' });
+      Object.assign(art.style, { left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px', opacity: '1', imageRendering: (handheld || !cssGridOn) ? 'auto' : 'pixelated' });
       const lineAlpha = post === 'crt-clear' ? '.16' : '.32';
-      state.cssOverlay.style.background = handheld || post === 'plain' ? 'none' : 'repeating-linear-gradient(180deg, rgba(0,0,0,0) 0, rgba(0,0,0,0) ' + (l.scale * 0.55) + 'px, rgba(0,0,0,' + lineAlpha + ') ' + (l.scale * 0.55) + 'px, rgba(0,0,0,' + lineAlpha + ') ' + l.scale + 'px)';
+      state.cssOverlay.style.background = (handheld || post === 'plain' || !cssGridOn) ? 'none' : 'repeating-linear-gradient(180deg, rgba(0,0,0,0) 0, rgba(0,0,0,0) ' + (l.scale * 0.55) + 'px, rgba(0,0,0,' + lineAlpha + ') ' + (l.scale * 0.55) + 'px, rgba(0,0,0,' + lineAlpha + ') ' + l.scale + 'px)';
       state.cssOverlay.style.backgroundPosition = '0 ' + l.y + 'px';
       if (handheld) {
         if (!state.cssPixels) {
           state.cssPixels = doc.createElement('canvas');
-          Object.assign(state.cssPixels.style, { position: 'absolute', imageRendering: 'pixelated', pointerEvents: 'none' });
+          Object.assign(state.cssPixels.style, { position: 'absolute', imageRendering: cssGridOn ? 'pixelated' : 'auto', pointerEvents: 'none' });
           state.cssPixels.setAttribute('aria-hidden', 'true');
           container.append(state.cssPixels);
           state.cssGrid = doc.createElement('div');
@@ -266,8 +285,9 @@
         pixels.getContext('2d').drawImage(art, 0, 0);
         const [x, y, pw, ph] = pixelRect;
         Object.assign(pixels.style, { display: 'block', left: l.x + 'px', top: l.y + 'px', width: l.w + 'px', height: l.h + 'px',
+          imageRendering: cssGridOn ? 'pixelated' : 'auto',
           clipPath: `inset(${clamp(y / nh * 100, 0, 100)}% ${clamp((nw - x - pw) / nw * 100, 0, 100)}% ${clamp((nh - y - ph) / nh * 100, 0, 100)}% ${clamp(x / nw * 100, 0, 100)}%)` });
-        Object.assign(state.cssGrid.style, { display: 'block', left: (l.x + x * l.scale) + 'px', top: (l.y + y * l.scale) + 'px',
+        Object.assign(state.cssGrid.style, { display: cssGridOn ? 'block' : 'none', left: (l.x + x * l.scale) + 'px', top: (l.y + y * l.scale) + 'px',
           width: (pw * l.scale) + 'px', height: (ph * l.scale) + 'px', backgroundSize: `${l.scale}px ${l.scale}px` });
       } else if (state.cssPixels) { state.cssPixels.style.display = 'none'; state.cssGrid.style.display = 'none'; }
       return 'css';
@@ -359,7 +379,7 @@
     };
   }
 
-  const api = { define, create, coverLayout, visibleRows, makeClock, seeded, Governor, STEP, LEVELS, localUrl, versionedLocalUrl, registry, FRAG, VERT };
+  const api = { define, create, coverLayout, visibleRows, gridStrength, makeClock, seeded, Governor, STEP, LEVELS, localUrl, versionedLocalUrl, registry, FRAG, VERT };
   global.TabletGames = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

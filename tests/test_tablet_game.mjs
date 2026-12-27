@@ -87,6 +87,9 @@ test('the quality levels only lower, the CRT pass has no curvature and the shade
   assert.deepEqual(LEVELS.map(l => l.name), ['high', 'medium', 'light', 'low']);
   for (let i = 1; i < LEVELS.length; i++) assert.ok(LEVELS[i].scale <= LEVELS[i - 1].scale && LEVELS[i].fx <= LEVELS[i - 1].fx && LEVELS[i].every >= LEVELS[i - 1].every);
   assert.doesNotMatch(FRAG, /barrel|curv|pow\(.*uv/i, 'no curvature: nothing may be lost at the edges');
-  for (const u of ['base', 'glow', 'native', 'fx', 'time']) assert.match(FRAG, new RegExp('uniform [A-Za-z0-9 ,]*\\b' + u + '\\b'));
+  for (const u of ['base', 'glow', 'native', 'pps', 'fx', 'time', 'grid']) assert.match(FRAG, new RegExp('uniform [A-Za-z0-9 ,]*\\b' + u + '\\b'));
   assert.ok((FRAG.match(/texture2D/g) || []).length <= 5, 'at most four reads per pixel (the source mentions one more in the guarded bleed)');
+  assert.equal(games.gridStrength([4, 4], true), 0, 'resizable desktop windows never apply aliasing scanline grids');
+  assert.equal(games.gridStrength([4, 4], false), 1, 'integer 4x tablet displays keep the full grid');
+  assert.equal(games.gridStrength([2.15, 2.15], false), 0, 'fractional scales disable aliasing grids');
 });

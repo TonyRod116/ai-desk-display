@@ -1,9 +1,10 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="AI Desk Display · Mini" Width="348" Height="81"
-        WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" ShowActivated="False"
+        Title="AI Desk Display · Mini" Width="348" Height="82"
+        WindowStyle="None" ResizeMode="NoResize" WindowStartupLocation="Manual"
+        ShowInTaskbar="False" ShowActivated="False"
         Topmost="True" Background="#11161E" Foreground="#F5F8FD"
-        FontFamily="Segoe UI" UseLayoutRounding="True">
+        FontFamily="Segoe UI" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
     <DrawingImage x:Key="CodexMark">
       <DrawingImage.Drawing>
@@ -56,11 +57,30 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="ResetMarker" TargetType="ProgressBar">
+      <Setter Property="Maximum" Value="1"/>
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsHitTestVisible" Value="False"/>
+      <Setter Property="Margin" Value="1,0,2,0"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ProgressBar">
+            <Grid>
+              <Border x:Name="PART_Track"/>
+              <Grid x:Name="PART_Indicator" HorizontalAlignment="Left" MinWidth="1">
+                <Border x:Name="MarkerBar" Width="3" Height="7" HorizontalAlignment="Right" Margin="0,0,-1.5,0"
+                        Background="#CBD6E2" BorderBrush="#171F2A" BorderThickness="1,0" CornerRadius="0.5"/>
+              </Grid>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="MiniButton" TargetType="Button">
       <Setter Property="Foreground" Value="#AABAC9"/>
       <Setter Property="Background" Value="Transparent"/>
-      <Setter Property="Width" Value="24"/>
-      <Setter Property="Height" Value="23"/>
+      <Setter Property="Width" Value="22"/>
+      <Setter Property="Height" Value="18"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
@@ -86,9 +106,11 @@
       <TextBlock x:Name="MiniMode" DockPanel.Dock="Bottom" FontSize="9" Foreground="#AABAC9"
                  Margin="3,2,0,0" Text="Sample data"/>
       <StackPanel DockPanel.Dock="Right" VerticalAlignment="Center" Margin="4,0,0,0">
-        <Button x:Name="Expand" Style="{StaticResource MiniButton}" Content="&#x2197;" FontSize="13"
-                ToolTip="Open animated view" AutomationProperties.Name="Open animated view"/>
-        <Button x:Name="Exit" Style="{StaticResource MiniButton}" Content="&#x00D7;" FontSize="14"
+        <Button x:Name="Expand" Style="{StaticResource MiniButton}" Content="&#x2197;" FontSize="11.5"
+                ToolTip="Open animated view (Maxi)" AutomationProperties.Name="Open animated view"/>
+        <Button x:Name="Micro" Style="{StaticResource MiniButton}" Content="&#x2198;" FontSize="11.5" Margin="0,1,0,1"
+                ToolTip="Show Micro by the clock" AutomationProperties.Name="Show Micro by the clock"/>
+        <Button x:Name="Exit" Style="{StaticResource MiniButton}" Content="&#x00D7;" FontSize="13"
                 ToolTip="Close AI Desk Display" AutomationProperties.Name="Close AI Desk Display"/>
       </StackPanel>
       <ItemsControl x:Name="MiniRows" ItemsPanel="{StaticResource Slots}">
@@ -105,14 +127,28 @@
                          VerticalAlignment="Center" Margin="0,0,4,0" Source="{Binding Mark}"/>
                   <TextBlock Text="{Binding Name}" FontSize="10" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
                 </DockPanel>
-                <ItemsControl ItemsSource="{Binding WeeklyParts}" ItemsPanel="{StaticResource Slots}" Margin="0,3,0,0">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                      <ProgressBar Style="{StaticResource Segment}" Value="{Binding Mode=OneWay}"
-                                   Foreground="{Binding DataContext.Color, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Grid Height="7" Margin="0,1,0,0">
+                  <ItemsControl ItemsSource="{Binding WeeklyParts}" ItemsPanel="{StaticResource Slots}" VerticalAlignment="Center">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <ProgressBar Style="{StaticResource Segment}" Value="{Binding Mode=OneWay}"
+                                     Foreground="{Binding DataContext.Color, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ProgressBar x:Name="WeeklyResetMeter" Value="{Binding WeeklyTimeFraction, Mode=OneWay}"
+                               AutomationProperties.Name="Time left until the weekly reset">
+                    <ProgressBar.Style>
+                      <Style TargetType="ProgressBar" BasedOn="{StaticResource ResetMarker}">
+                        <Style.Triggers>
+                          <DataTrigger Binding="{Binding WeeklyAvailable}" Value="False">
+                            <Setter Property="Visibility" Value="Hidden"/>
+                          </DataTrigger>
+                        </Style.Triggers>
+                      </Style>
+                    </ProgressBar.Style>
+                  </ProgressBar>
+                </Grid>
                 <DockPanel Height="18" Margin="0,3,0,0">
                   <DockPanel.Style>
                     <Style TargetType="DockPanel">
@@ -126,14 +162,28 @@
                   <TextBlock DockPanel.Dock="Left" Text="5h" FontSize="9" Foreground="#AABAC9" VerticalAlignment="Center" Margin="0,0,4,0"/>
                   <TextBlock DockPanel.Dock="Right" Text="{Binding SessionReading}" Foreground="{Binding SessionColor}" FontSize="10"
                              FontWeight="SemiBold" VerticalAlignment="Center" Margin="4,0,0,0"/>
-                  <ItemsControl ItemsSource="{Binding SessionParts}" ItemsPanel="{StaticResource Slots}" VerticalAlignment="Center">
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate>
-                        <ProgressBar Style="{StaticResource Segment}" Value="{Binding Mode=OneWay}"
-                                     Foreground="{Binding DataContext.SessionColor, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
+                  <Grid Height="7" VerticalAlignment="Center">
+                    <ItemsControl ItemsSource="{Binding SessionParts}" ItemsPanel="{StaticResource Slots}" VerticalAlignment="Center">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <ProgressBar Style="{StaticResource Segment}" Value="{Binding Mode=OneWay}"
+                                       Foreground="{Binding DataContext.SessionColor, RelativeSource={RelativeSource AncestorType=ItemsControl}}"/>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <ProgressBar x:Name="SessionResetMeter" Value="{Binding SessionTimeFraction, Mode=OneWay}"
+                                 AutomationProperties.Name="Time left until the five-hour reset">
+                      <ProgressBar.Style>
+                        <Style TargetType="ProgressBar" BasedOn="{StaticResource ResetMarker}">
+                          <Style.Triggers>
+                            <DataTrigger Binding="{Binding SessionAvailable}" Value="False">
+                              <Setter Property="Visibility" Value="Hidden"/>
+                            </DataTrigger>
+                          </Style.Triggers>
+                        </Style>
+                      </ProgressBar.Style>
+                    </ProgressBar>
+                  </Grid>
                 </DockPanel>
               </StackPanel>
             </Border>

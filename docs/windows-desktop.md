@@ -15,7 +15,7 @@ The installer is unsigned. The release includes `SHA256SUMS.txt` if you want to 
 ## Choose a display mode
 
 - **Animated view.** The three columns show weekly quota left and the time until renewal. Claude and Gemini show a separate five-hour meter and countdown when available.
-- **Mini.** Click **Mini** in the header to keep the three providers in a small panel. Hover over a provider for its reset countdowns. The arrow restores the animated view.
+- **Mini.** Click **Mini** in the header to keep the three providers in a small always-on-top panel. Drag the panel to move it anywhere on screen (right-click to reset its position). Subtle vertical markers on the weekly and 5-hour bars show time left until each reset. Hover over a provider for exact countdowns, and use the `↗` and `↘` arrows to switch to the animated view or Micro.
 - **Micro.** Click **Micro** in the header or choose **Show Micro by the clock** from Mini's right-click menu. The gray fill is weekly quota left, the line at the right shows time until reset, and the small lower bar is the five-hour quota when available. Hover over an icon for the numbers. Fullscreen apps on that monitor hide the meters until you leave fullscreen.
 
 If Windows puts the Micro icons under the overflow arrow, move them next to the clock in **Settings → Personalization → Taskbar → Other system tray icons**. Right-click a Micro icon for view options, or open AI Desk Display from Start to restore the animated view.

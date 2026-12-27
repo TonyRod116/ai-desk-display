@@ -60,7 +60,7 @@ for _file in sorted(WEB.glob('*')):
         _STATIC.setdefault('/' + _file.name, (_file.name, _PACKAGE_TYPES[_file.suffix]))
 SCENES = ('city', 'paradise', 'surf', 'token-run', 'city-iso', 'fighting',
           'blue-lightning', 'game-boy', 'underwater', 'neon-city', 'neon-district', 'violet-horizon',
-          'infinite-express', 'midnight-video-club')
+          'infinite-express', 'midnight-video-club', 'orbital', 'ramen', 'alpine', 'lighthouse', 'arcade')
 # Internal time-of-day variants are assets, not separate choices or settings.
 EXPRESS_VARIANTS = tuple('infinite-express-' + part for part in ('dawn', 'day', 'dusk', 'night'))
 HOUSE_VARIANTS = tuple('midnight-video-club-' + part for part in ('dawn', 'day', 'dusk', 'night'))

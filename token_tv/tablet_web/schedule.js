@@ -56,8 +56,10 @@
     return clamp(Math.min(into / edge, (length - into) / edge), 0, 1);
   }
 
-  const POOLS = { dawn: ['paradise', 'city'], day: ['city-iso', 'city', 'paradise'], dusk: ['violet-horizon', 'neon-district', 'city'],
-                  night: ['neon-district', 'violet-horizon', 'infinite-express', 'midnight-video-club'] };
+  const POOLS = { dawn: ['paradise', 'city', 'alpine', 'lighthouse', 'orbital'],
+                  day: ['city-iso', 'city', 'paradise', 'alpine', 'orbital', 'lighthouse'],
+                  dusk: ['violet-horizon', 'neon-district', 'city', 'lighthouse', 'ramen', 'orbital'],
+                  night: ['neon-district', 'violet-horizon', 'infinite-express', 'midnight-video-club', 'orbital', 'ramen', 'arcade', 'lighthouse'] };
 
   /* The scene for this moment. `daypart` mode picks from the realistic scenes that suit the light and moves along them every `minutes`;
      `rotate` mode walks through every available scene. The slot comes from the clock, so a reload never restarts the sequence. */

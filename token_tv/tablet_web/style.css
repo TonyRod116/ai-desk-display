@@ -199,7 +199,8 @@ body.glass .dock {
 .scene-dialog-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 20px; }
 .scene-dialog-header p { margin: 0 0 5px; color: #97b3bf; font-size: 11px; font-weight: 800; letter-spacing: .12em; }
 .scene-dialog-header h2 { margin: 0; font-size: clamp(20px, 4vw, 27px); font-weight: 500; }
-.scene-close { width: 44px; height: 44px; border: 1px solid #607985; border-radius: 50%; background: #192c36; color: #fff; font-size: 25px; line-height: 1; }
+.scene-close { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid #607985; border-radius: 50%; background: #192c36; color: #fff; font-size: 25px; line-height: 1; cursor: pointer; }
+.scene-close svg { display: block; width: 16px; height: 16px; }
 .scene-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
 .scene-option { overflow: hidden; min-width: 0; padding: 0; border: 2px solid #3c515b; border-radius: 9px; background: #182b35; color: #e9f3f5; text-align: left; }
 .scene-option[aria-pressed="true"] { border-color: #a9e0d3; }
@@ -444,7 +445,7 @@ body.night-clock .weather { display: none; }        /* the clock-only night view
 .scene-dialog.pool .scene-option[aria-pressed="false"] img { opacity: .38; filter: grayscale(.5); }
 .pool-foot { display: flex; justify-content: center; margin-top: calc(var(--u) * 16); }
 .pool-open { white-space: nowrap; }
-.scene-dialog.pool .scene-close { width: auto; min-width: calc(var(--u) * 56); padding: 0 calc(var(--u) * 24); border-radius: 999px; font-size: max(14px, calc(var(--u) * 22)); font-weight: 700; }
+.scene-dialog.pool .scene-close { width: auto; min-width: max(56px, calc(var(--u) * 56)); padding: 0 max(16px, calc(var(--u) * 24)); border-radius: 999px; font-size: max(14px, calc(var(--u) * 18)); font-weight: 700; }
 
 .scene-manage-row { display:flex; justify-content:flex-end; margin:0 0 10px }
 .scene-manage-row:has(button[hidden]) { display:none }

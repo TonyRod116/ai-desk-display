@@ -22,7 +22,7 @@
       settings_night:'NIGHT MODE', night_on:'Dim at night', night_from:'From', night_to:'To', night_level:'Brightness at night', night_clock:'Clock only',
       settings_sound:'SOUND AND ALERTS', sound_on:'Sounds', sound_volume:'Volume', sound_night:'Sound at night', alert_quota:'Alert under (% left)', alert_disk:'Disk alert under (% free)',
       alert_resets:'Alert on resets', sound_test:'Test sound', settings_motion:'MOTION', motion_auto:'Follow Android', motion_on:'Always', motion_off:'Still',
-      settings_place:'PLACE (SUNRISE, SUNSET AND WEATHER)', weather_on:'Weather beside the clock', latitude:'Latitude', longitude:'Longitude', settings_app:'APP', app_install:'Install the app', app_version:'App version',
+      settings_place:'PLACE (SUNRISE, SUNSET AND WEATHER)', weather_on:'Weather beside the clock', latitude:'Latitude', longitude:'Longitude', settings_app:'APP', app_install:'Install the app', app_version:'App version', app_computer:'Computer connection', app_connect:'Connect a computer',
       app_none:'Running in the browser', local_scenes:'Scenes on this tablet', local_ready:'Ready offline', local_saving:'Saving…', local_waiting:'Waiting for the PC', local_storage:'Not enough space', local_sign_in:'Sign in to save scenes', local_save:'Save / update scenes', local_files:'files', local_note:'Scenes, clock and display settings work offline. Live quotas, weather and PC controls need the PC.', memory_pc:'PC CONNECTION REQUIRED', settings_about:'ABOUT', language:'Language',
       alert_week:'week', alert_five:'5 h', alert_renewed:'renewed', alert_full:'almost full', alert_sound_hint:'Tap once anywhere to enable sound.' },
     es: { connecting:'CONECTANDO', online:'LOCAL · EN VIVO', partial:'DATOS PARCIALES', offline:'RECONECTANDO', scene:'ESCENA', choose_scene:'Elige un fondo', close:'Cerrar',
@@ -46,7 +46,7 @@
       settings_night:'MODO NOCHE', night_on:'Atenuar de noche', night_from:'Desde', night_to:'Hasta', night_level:'Brillo de noche', night_clock:'Solo la hora',
       settings_sound:'SONIDO Y AVISOS', sound_on:'Sonidos', sound_volume:'Volumen', sound_night:'Sonido de noche', alert_quota:'Avisar por debajo de (% restante)', alert_disk:'Avisar disco por debajo de (% libre)',
       alert_resets:'Avisar de renovaciones', sound_test:'Probar sonido', settings_motion:'MOVIMIENTO', motion_auto:'Como Android', motion_on:'Siempre', motion_off:'Quieto',
-      settings_place:'LUGAR (AMANECER, ATARDECER Y TIEMPO)', weather_on:'Tiempo junto a la hora', latitude:'Latitud', longitude:'Longitud', settings_app:'APP', app_install:'Instalar la app', app_version:'Versión de la app',
+      settings_place:'LUGAR (AMANECER, ATARDECER Y TIEMPO)', weather_on:'Tiempo junto a la hora', latitude:'Latitud', longitude:'Longitud', settings_app:'APP', app_install:'Instalar la app', app_version:'Versión de la app', app_computer:'Conexión al ordenador', app_connect:'Conectar un ordenador',
       app_none:'Usando el navegador', local_scenes:'Escenas en esta tablet', local_ready:'Listas sin conexión', local_saving:'Guardando…', local_waiting:'Esperando al ordenador', local_storage:'No hay espacio suficiente', local_sign_in:'Inicia sesión para guardar', local_save:'Guardar / actualizar escenas', local_files:'archivos', local_note:'Escenas, reloj y ajustes funcionan sin conexión. Las cuotas actuales, el tiempo y los controles del PC necesitan el ordenador.', memory_pc:'REQUIERE CONEXIÓN AL PC', settings_about:'ACERCA DE', language:'Idioma',
       alert_week:'semana', alert_five:'5 h', alert_renewed:'renovada', alert_full:'casi lleno', alert_sound_hint:'Toca una vez en cualquier sitio para activar el sonido.' }
   };
@@ -60,7 +60,8 @@
   const slot = $('#slot'), dock = $('#dock'), stageBox = $('#stage'), intro = $('#intro'), machine = $('#machine'), pager = $('#pager');
   const sceneNames = { city:['Cyberpunk City','Ciudad Cyberpunk'], paradise:['Paradise','Paraíso'], surf:['Tidal Rush','Tidal Rush'],
     'token-run':['Token Run','Token Run'], 'city-iso':['Isometric City','Ciudad isométrica'], fighting:['Versus','Versus'],
-    'blue-lightning':['Blue Lightning','Blue Lightning'], 'game-boy':['Game Boy','Game Boy'], 'underwater':['Deep Blue','Mundo submarino'],
+    'blue-lightning':['Blue Lightning','Blue Lightning'], zelda:['Zelda','Zelda'], platform:['Platform','Plataforma'], 'game-boy':['Game Boy','Game Boy'],
+    underwater:['Deep Blue','Mundo submarino'], orbital:['Orbital Deck','Estación espacial'], ramen:['Midnight Ramen','Puesto de Ramen'], alpine:['Alpine Peak','Pista Alpina'], lighthouse:['Storm Lighthouse','Faro Costero'], arcade:['Pixel Arcade','Salón Arcade 90s'],
     'neon-city':['Neon City','Neon City'], 'neon-district':['Cozy Mountain Home','Casa acogedora en la montaña'], 'violet-horizon':['Violet Horizon','Violet Horizon'],
     'infinite-express':['Infinite Express','El expreso infinito'], 'midnight-video-club':['Peaceful House','Casa tranquila'] };
   const sceneOpen = $('#scene-open'), sceneDialog = $('#scene-dialog'), sceneClose = $('#scene-close'), sceneGrid = $('#scene-grid');
@@ -107,9 +108,8 @@
   }
 
   /* The tablet's OWN settings, kept on the PC (the small screen has its own, in its own control room). These are the defaults until they arrive. */
-  const DEFAULT_SETTINGS = { scene: 'auto', disabled_scenes: [], motion: 'auto', auto: { mode: 'daypart', minutes: 20, rotate: [], parts: { dawn: [], day: [], dusk: [], night: [] } }, night: { enabled: true, start: '23:00', end: '07:30', level: 25, clock_only: false },
+  const DEFAULT_SETTINGS = { scene: 'auto', disabled_scenes: [], motion: 'auto', auto: { mode: 'daypart', minutes: 20, rotate: [], parts: { dawn: [], day: [], dusk: [], night: [] } }, night: { enabled: false, start: '23:00', end: '07:30', level: 25, clock_only: false },
     sound: { enabled: true, volume: 60, at_night: false }, alerts: { quota: 10, disk: 5, resets: true }, photos: { seconds: 20 }, place: { lat: 41.39, lon: 2.17 }, weather: { enabled: false } };
-  if (desktopView) DEFAULT_SETTINGS.scene = 'city-iso';
   function cleanSettings(value, schema = DEFAULT_SETTINGS, prefix = '') {
     const out = {};
     if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
@@ -191,7 +191,7 @@
           mergeSettings(settings, dirtyWhenRequested);
           mergeSettings(settings, assignDeep(JSON.parse(JSON.stringify(settingsInFlight)), pendingPatch));
         }
-        keepSettings(); settingsLoaded = true; settingsChanged('*'); sendSettings();
+        keepSettings(); settingsLoaded = true; migrateZeldaToFlight(); settingsChanged('*'); sendSettings();
       }
     } catch (_) { /* the tablet's last display settings stay */ }
   }
@@ -482,7 +482,9 @@
     if (settings.scene === 'photos' && photos.length) { startPhotos(); return; }
     stopPhotos();
     let target = settings.scene;
-    if (target === 'auto' || target === 'photos') target = window.TabletSchedule ? TabletSchedule.autoScene({ now: Date.now(), lat: settings.place.lat, lon: settings.place.lon, mode: settings.auto.mode, minutes: settings.auto.minutes, available: enabled, rotate: settings.auto.rotate, parts: settings.auto.parts }) : enabled[0];
+    const defaultRotation = settings.auto.mode === 'rotate' && !settings.auto.rotate.length;
+    const autoAvailable = defaultRotation ? suggestedRotationScenes() : enabled;
+    if (target === 'auto' || target === 'photos') target = window.TabletSchedule ? TabletSchedule.autoScene({ now: Date.now(), lat: settings.place.lat, lon: settings.place.lon, mode: settings.auto.mode, minutes: settings.auto.minutes, available: autoAvailable, rotate: settings.auto.rotate, parts: settings.auto.parts }) : autoAvailable[0];
     if (!enabled.includes(target)) target = enabled.includes('city') ? 'city' : enabled[0];
     if (target && availableScenes.includes(target) && (target !== selectedScene || !document.body.classList.contains('stage-on') || sceneVariant(target) !== activeSceneVariant)) setScene(target, false);
     sceneLabel();
@@ -514,6 +516,19 @@
     else setSetting('scene', name);
     report('scene', 5000);
   }
+  /* On this tablet replace Zelda in existing choices once. Its own scene stays
+     in the gallery, and a later explicit choice of Zelda is never overridden. */
+  function migrateZeldaToFlight() {
+    const marker = 'tablet-blue-flight-migration-v1';
+    if (!localApp || !settingsLoaded || !availableScenes.includes('blue-lightning') || getStored(marker)) return;
+    try { localStorage.setItem(marker, '1'); } catch (_) { return; }
+    if (settings.scene === 'zelda') setSetting('scene', 'blue-lightning');
+    const swap = (items) => [...new Set(items.map(name => name === 'zelda' ? 'blue-lightning' : name))];
+    if (settings.auto.rotate.includes('zelda')) setSetting('auto.rotate', swap(settings.auto.rotate));
+    for (const part of ['dawn', 'day', 'dusk', 'night']) {
+      if (settings.auto.parts[part].includes('zelda')) setSetting('auto.parts.' + part, swap(settings.auto.parts[part]));
+    }
+  }
   /* Which scenes the automatic modes may show (Tony, 2026-11-10): one list for the rotation and one for each part of the day. An empty list means the suggested scenes
      (all of them for the rotation, the built-in ones for a part of the day); the dialog shows what is really in use and never lets the last scene be switched off. */
   const POOL_PATHS = { library: 'disabled_scenes', rotate: 'auto.rotate', dawn: 'auto.parts.dawn', day: 'auto.parts.day', dusk: 'auto.parts.dusk', night: 'auto.parts.night' };
@@ -524,7 +539,8 @@
     return pack?.ready && window.TabletGames?.versionedLocalUrl
       ? TabletGames.versionedLocalUrl(path, pack.revision) : path;
   }
-  const suggestedPool = (which) => which === 'rotate' ? enabledScenes() : (window.TabletSchedule ? TabletSchedule.POOLS[which] : []).filter(name => enabledScenes().includes(name));
+  function suggestedRotationScenes() { return enabledScenes().filter(name => name !== 'zelda' || !availableScenes.includes('blue-lightning')); }
+  const suggestedPool = (which) => which === 'rotate' ? suggestedRotationScenes() : (window.TabletSchedule ? TabletSchedule.POOLS[which] : []).filter(name => enabledScenes().includes(name));
   function activePool(which) {
     if (which === 'library') return enabledScenes();
     const enabled = enabledScenes(), mine = (poolOf(which) || []).filter(name => enabled.includes(name));
@@ -586,7 +602,7 @@
     tile('auto-day', null, words[language].auto_day_title, settings.scene === 'auto' && settings.auto.mode === 'daypart');
     tile('auto-rotate', null, words[language].auto_rotate_title, settings.scene === 'auto' && settings.auto.mode === 'rotate');
     if (photos.length) tile('photos', null, words[language].scene_photos, settings.scene === 'photos');
-    $('#scene-manage').hidden = desktopView || availableScenes.length < 2;
+    $('#scene-manage').hidden = availableScenes.length < 2;
     enabledScenes().forEach((name) => tile(name, sceneThumbnail(name), sceneNames[name][language === 'es' ? 1 : 0], settings.scene === name));
     if (!sceneDialog.open && (availableScenes.length || photos.length)) sceneDialog.showModal();
   }
@@ -598,6 +614,7 @@
       // Keep the retired artwork on disk, but do not offer this duplicate city on the tablet.
       availableScenes = Array.isArray(result.scenes) ? result.scenes.filter(name => name !== 'neon-city' && Object.hasOwn(sceneNames,name)) : [];
       sceneInfo = result.info && typeof result.info === 'object' ? result.info : {};
+      migrateZeldaToFlight();
       if (availableScenes.length) {
         resolveScene();
         if (!document.body.classList.contains('stage-on') && !photoMode) setScene(selectedScene, false);
@@ -768,7 +785,8 @@
   }
   function renderAppUpdate() { appUpdateChip.hidden = !appUpdate(); }
   function startAppUpdate() {
-    const update = appUpdate(); if (!update) return;
+    const update = appUpdate();
+    if (!update) { showToast(words[language][latest ? 'app_up_to_date' : 'app_state_offline'], latest ? 'info' : 'warning'); return; }
     const answer = native('installUpdate', update.sha);
     if (answer === 'busy') showToast(words[language].app_state_busy, 'info'); else if (answer !== 'started') showToast(words[language].app_state_failed, 'warning');
   }
@@ -808,14 +826,14 @@
   let nightNow = 0, nightWakeUntil = 0, lastBrightness = null;
   function tickNight() {
     const night = settings.night;
-    let amount = window.TabletSchedule ? TabletSchedule.nightAmount(new Date(), night) : 0;
+    let amount = (!desktopView && window.TabletSchedule) ? TabletSchedule.nightAmount(new Date(), night) : 0;
     if (Date.now() < nightWakeUntil) amount = 0;
     nightNow = amount;
     const dim = 1 - night.level / 100, body = document.body;
-    $('#night-shade').style.opacity = bridge ? '0' : String(Math.round(amount * dim * 1000) / 1000);
+    $('#night-shade').style.opacity = (bridge || desktopView) ? '0' : String(Math.round(amount * dim * 1000) / 1000);
     const brightness = amount > 0 ? Math.max(.02, 1 - amount * dim) : -1;
     if (bridge && brightness !== lastBrightness) { native('setBrightness', brightness); lastBrightness = brightness; }
-    const clockOnly = amount > .5 && night.clock_only;
+    const clockOnly = !desktopView && amount > .5 && night.clock_only;
     body.classList.toggle('night', amount > 0); body.classList.toggle('night-clock', clockOnly);
     if (stage) { if (typeof stage.setQuality === 'function') stage.setQuality(clockOnly ? 'low' : 'auto'); if (typeof stage.setLive === 'function') stage.setLive(!(amount > .5)); }
     const shift = amount > .5 && window.TabletSchedule ? TabletSchedule.pixelShift(Date.now(), 5) : { x: 0, y: 0 };
@@ -960,15 +978,15 @@
   }
   function render() {
     const chip = $('#connection'); chip.dataset.state = connection === 'online' ? 'ok' : 'error';
-    $('.chip-text', chip).textContent = desktopView && latest?.demo ? 'SAMPLE DATA' : words[language][connection];
+    $('.chip-text', chip).textContent = words[language][connection];
     provider('codex',latest?.providers?.codex); provider('claude',latest?.providers?.claude); provider('gemini',latest?.providers?.gemini); pictureQuota();
     hardware(latest?.metrics);
     if (window.TabletPanels) TabletPanels.renderComputer();
     fit();
   }
   let pageBuild = null, updateReady = false, refreshAfter = 0, refreshFailures = 0, authFailures = 0;
-  /* Keep the numbers through a brief hiccup, like the small screen does: a poll that fails or is slow no longer blanks the page.
-     The last good status stays on screen for up to HOLD_MS while the chip says the truth (offline); only after that does it go to
+  /* Keep the numbers through a hiccup, like the small screen does (Tony, 2026-11-19: "the tablet's data keep disconnecting, never on the NerdMiner"): a poll that fails
+     or is slow no longer blanks the page. The last good status stays on screen for up to HOLD_MS while the chip says the truth (offline); only after that does it go to
      dashes (and the scenes keep their own, shorter freshness rule for the quota drawn in a picture). Every poll is logged so the page can report how many failed. */
   const HOLD_MS = 120000, POLL_WINDOW_MS = 600000;
   let lastGood = null, lastGoodAt = 0, lastPollMs = 0, holding = false; const pollLog = [];
@@ -1009,7 +1027,7 @@
     } catch (_) {
       connection = 'offline'; refreshFailures++; refreshAfter = Date.now() + Math.min(8000, 2000 * 2 ** Math.min(2, refreshFailures - 1)); logPoll(false, Date.now() - started);
       if (lastGood && Date.now() - lastGoodAt < HOLD_MS) { latest = lastGood; holding = true; }      // a short gap: keep the last good numbers, the chip says offline
-      else { latest = null; holding = false; if (stage && stage.setReadings) stage.setReadings(null); }
+      else { latest = null; holding = false; if (stage && stage.setReadings) stage.setReadings(null); }      // a long one: dashes, and a scene must not keep showing a reading that stopped arriving
     }
     finally { clearTimeout(timeout); inflight = false; render(); }
   }
@@ -1080,8 +1098,9 @@
   if (window.TabletPanels) {
     TabletPanels.init({
       words: wordsNow, language: () => language, setLanguage, settings: () => settings, setSetting, latest: () => latest, size, diskItem,
-      appInfo: () => ({ installed: Boolean(bridge), version: bridge ? String(native('version') || '') : '', apk: Boolean(latest && latest.app), update: appUpdate(), offline: offlineInfo() }),
+      appInfo: () => ({ installed: Boolean(bridge), version: bridge ? String(native('version') || '') : '', apk: Boolean(latest && latest.app), update: appUpdate(), offline: offlineInfo(), canConnectComputer: Boolean(bridge && typeof bridge.connectComputer === 'function') }),
       startAppUpdate, choosePool, poolSummary,
+      connectComputer: () => native('connectComputer'),
       saveOffline: () => native('syncOffline'),
       action: (name, button) => { if (name === 'sound_test' && sound) { sound.unlock(); const ok = sound.play('warning', settings.sound.volume); button.textContent = words[language].sound_test + (ok ? ' ✓' : ' …'); } },
       aboutText: () => 'build ' + (pageBuild || '?') + ' · ' + innerWidth + '×' + innerHeight + ' · fit ' + fitScale.toFixed(2) + (alertLog.length ? '\n' + alertLog.join('\n') : ''),
@@ -1093,15 +1112,18 @@
   if (bridge) keepAwake();
   setLanguage(getStored('tablet-preview-language'));
   if (desktopView) {
+    settings.night.enabled = false;
+    keepSettings();
     settingsLoaded = true;
     intro.removeAttribute('role');
     intro.removeAttribute('tabindex');
     setPicture(true);
-    loadScenes(); refresh();
+    tickNight();
   } else {
-    loadSettings(); loadScenes(); loadPhotos(); refresh(); loadWeather();
+    loadSettings(); loadPhotos(); loadWeather();
     if (getStored('tablet-picture-mode') === '1') setPicture(true);
   }
+  loadScenes(); refresh();
   let offlineRevision = offlineInfo()?.revision || '';
   let offlinePhase = '';
   function checkOffline() {

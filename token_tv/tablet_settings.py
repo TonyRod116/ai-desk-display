@@ -71,12 +71,12 @@ def defaults():
         'disabled_scenes': [],
         'motion': 'auto',
         'auto': {'mode': 'daypart', 'minutes': 20, 'rotate': [], 'parts': {part: [] for part in PARTS}},     # empty list = the suggested scenes
-        'night': {'enabled': True, 'start': '23:00', 'end': '07:30', 'level': 25, 'clock_only': False},
+        'night': {'enabled': False, 'start': '23:00', 'end': '07:30', 'level': 25, 'clock_only': False},
         'sound': {'enabled': True, 'volume': 60, 'at_night': False},
         'alerts': {'quota': 10, 'disk': 5, 'resets': True},
         'photos': {'seconds': 20},
         'place': {'lat': 41.39, 'lon': 2.17},     # Barcelona: a starting point, change it in the settings sheet
-        'weather': {'enabled': False},            # opt in before the weather service is contacted
+        'weather': {'enabled': False},            # the outside weather beside the clock (tablet_weather.py: the one thing the service asks of the internet)
     }
 
 

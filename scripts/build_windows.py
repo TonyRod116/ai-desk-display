@@ -57,14 +57,20 @@ def sdk_files(path, target):
 
 
 def make_icon(path):
-    image = Image.new('RGBA', (192, 192))
+    scale = 3
+    s = 192 * scale
+    image = Image.new('RGBA', (s, s), (0, 0, 0, 0))
     art = ImageDraw.Draw(image)
-    art.rounded_rectangle((10, 10, 181, 181), radius=37, fill='#182821', outline='#3d6d57', width=5)
-    for points in ((96, 40, 96, 152), (40, 96, 152, 96), (56, 56, 136, 136), (136, 56, 56, 136)):
-        art.line(points, fill='#93e6b9', width=12)
-        for x, y in (points[:2], points[2:]):
-            art.ellipse((x - 6, y - 6, x + 6, y + 6), fill='#93e6b9')
-    image.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (96, 96)])
+    art.rounded_rectangle((10 * scale, 10 * scale, 181 * scale, 181 * scale),
+                          radius=37 * scale, fill='#121826', outline='#435570', width=5 * scale)
+    x0, x1 = 40 * scale, 152 * scale
+    h = 20 * scale
+    r = h // 2
+    for cy, frac, color in ((56, 0.88, '#2EE88A'), (96, 0.58, '#FF8C24'), (136, 0.30, '#FF475E')):
+        y0, y1 = cy * scale - h // 2, cy * scale + h // 2
+        art.rounded_rectangle((x0, y0, x1, y1), radius=r, fill='#273347')
+        art.rounded_rectangle((x0, y0, x0 + max(h, int((x1 - x0) * frac)), y1), radius=r, fill=color)
+    image.save(path, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (96, 96), (128, 128), (192, 192)])
 
 
 def viewer_bundle(target):

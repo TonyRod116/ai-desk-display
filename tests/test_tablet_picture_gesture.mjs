@@ -35,6 +35,7 @@ function harness() {
     function setPicture(on) { pictureMode = on; resetPictureTouches(); if (!on) calls.exited++; }
     function showScenes() { calls.opened++; sceneDialog.open = true; }
     function chooseScene(value) { calls.chosen.push(value); }
+    function enabledScenes() { return availableScenes; }
     ${source.slice(start, end)}
     return {setMode(on) { pictureMode = on; resetPictureTouches(); }, mode() { return pictureMode; }, setDialog(on) { sceneDialog.open = on; }};`;
   const api = new Function('$', 'intro', 'performance', 'setTimeout', 'clearTimeout', 'calls', body)(

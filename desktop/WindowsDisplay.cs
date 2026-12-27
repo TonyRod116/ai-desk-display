@@ -14,6 +14,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Threading;
@@ -54,7 +55,8 @@ namespace AiDeskDisplay
         private TaskbarQuotas tray;
         private string catalog;
         private ViewMode mode;
-        private bool closed, readingCompact;
+        private Point? miniPosition;
+        private bool closed, readingCompact, viewerReady;
 
         [STAThread]
         private static void Main()
@@ -115,15 +117,38 @@ namespace AiDeskDisplay
             ((Button)window.FindName("Mini")).Click += (sender, args) => ShowView(ViewMode.Mini);
             ((Button)window.FindName("Micro")).Click += (sender, args) => ShowView(ViewMode.Micro);
             ((Button)miniWindow.FindName("Expand")).Click += (sender, args) => ShowView(ViewMode.Full);
+            ((Button)miniWindow.FindName("Micro")).Click += (sender, args) => ShowView(ViewMode.Micro);
             ((Button)miniWindow.FindName("Exit")).Click += (sender, args) => window.Close();
+            miniWindow.MouseLeftButtonDown += (sender, args) =>
+            {
+                if (args.ChangedButton != MouseButton.Left || args.ButtonState != MouseButtonState.Pressed) return;
+                if (IsButtonSource(args.OriginalSource as DependencyObject)) return;
+                double beforeLeft = miniWindow.Left, beforeTop = miniWindow.Top;
+                try { miniWindow.DragMove(); }
+                catch (InvalidOperationException) { return; }
+                if (Math.Abs(miniWindow.Left - beforeLeft) > 0.5 || Math.Abs(miniWindow.Top - beforeTop) > 0.5)
+                {
+                    miniPosition = new Point(miniWindow.Left, miniWindow.Top);
+                    SaveMiniPosition();
+                }
+                miniWindow.Topmost = true;
+            };
             var microItem = new MenuItem { Header = "Show Micro by the clock" };
             microItem.Click += (sender, args) => ShowView(ViewMode.Micro);
+            var resetMiniItem = new MenuItem { Header = "Reset Mini position" };
+            resetMiniItem.Click += (sender, args) =>
+            {
+                miniPosition = null;
+                DockMini();
+                SaveMiniPosition();
+            };
             miniWindow.ContextMenu = new ContextMenu();
             miniWindow.ContextMenu.Items.Add(microItem);
+            miniWindow.ContextMenu.Items.Add(resetMiniItem);
             PropertyChangedEventHandler workAreaChanged = (sender, args) =>
             {
                 if (mode == ViewMode.Mini && args.PropertyName == "WorkArea")
-                    miniWindow.Dispatcher.BeginInvoke(new Action(DockMini));
+                    miniWindow.Dispatcher.BeginInvoke(new Action(PlaceMini));
             };
             SystemParameters.StaticPropertyChanged += workAreaChanged;
             Restore();
@@ -182,7 +207,7 @@ namespace AiDeskDisplay
                 if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
                 window.Activate();
                 if (viewer == null) await OpenViewer();
-                else viewer.Visibility = Visibility.Visible;
+                else if (viewerReady) viewer.Visibility = Visibility.Visible;
                 return;
             }
 
@@ -192,7 +217,8 @@ namespace AiDeskDisplay
             RenderCompact(sample ? json.Deserialize<FeedSnapshot>(Sample()) : null, sample);
             if (next == ViewMode.Mini)
             {
-                DockMini();
+                PlaceMini();
+                miniWindow.Topmost = true;
                 miniWindow.Show();
             }
             else
@@ -202,6 +228,39 @@ namespace AiDeskDisplay
                 tray.Show((QuotaRow[])miniRows.ItemsSource);
             }
             await RefreshCompact();
+        }
+
+        private void PlaceMini()
+        {
+            if (closed) return;
+            var screen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                                  SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+            if (miniPosition.HasValue && IsMiniPositionVisible(miniPosition.Value, miniWindow.Width, miniWindow.Height, screen))
+            {
+                miniWindow.Left = miniPosition.Value.X;
+                miniWindow.Top = miniPosition.Value.Y;
+                return;
+            }
+            DockMini();
+        }
+
+        internal static bool IsMiniPositionVisible(Point position, double width, double height, Rect screen)
+        {
+            if (Double.IsNaN(position.X) || Double.IsNaN(position.Y) ||
+                Double.IsInfinity(position.X) || Double.IsInfinity(position.Y))
+                return false;
+            var visible = Rect.Intersect(new Rect(position.X, position.Y, width, height), screen);
+            return !visible.IsEmpty && visible.Width >= 80 && visible.Height >= 30;
+        }
+
+        private static bool IsButtonSource(DependencyObject source)
+        {
+            while (source != null)
+            {
+                if (source is ButtonBase) return true;
+                source = source is Visual ? VisualTreeHelper.GetParent(source) : LogicalTreeHelper.GetParent(source);
+            }
+            return false;
         }
 
         private void DockMini()
@@ -259,7 +318,8 @@ namespace AiDeskDisplay
                 catalog = File.ReadAllText(Path.Combine(content, "catalog.json"));
                 string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                                               "AIDeskDisplay", "WindowsViewer");
-                viewer = new WebView2 { DefaultBackgroundColor = System.Drawing.Color.FromArgb(17, 22, 30) };
+                viewer = new WebView2 { Visibility = Visibility.Collapsed,
+                                        DefaultBackgroundColor = System.Drawing.Color.FromArgb(17, 22, 30) };
                 viewport.Children.Add(viewer);
                 var environment = await CoreWebView2Environment.CreateAsync(null, profile);
                 if (closed) return;
@@ -272,14 +332,37 @@ namespace AiDeskDisplay
                 core.Settings.IsWebMessageEnabled = false;
                 core.Settings.IsGeneralAutofillEnabled = false;
                 core.Settings.IsPasswordAutosaveEnabled = false;
+                core.Settings.IsBuiltInErrorPageEnabled = false;
                 core.NavigationStarting += (sender, args) => args.Cancel = args.Uri != Page;
                 core.NewWindowRequested += (sender, args) => args.Handled = true;
                 core.DownloadStarting += (sender, args) => args.Cancel = true;
                 core.PermissionRequested += (sender, args) => args.State = CoreWebView2PermissionState.Deny;
                 core.AddWebResourceRequestedFilter("*", CoreWebView2WebResourceContext.All, CoreWebView2WebResourceRequestSourceKinds.All);
                 core.WebResourceRequested += Route;
-                core.Navigate(Page);
+                var loaded = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                EventHandler<CoreWebView2NavigationCompletedEventArgs> onLoaded =
+                    (sender, args) => loaded.TrySetResult(args.IsSuccess && args.HttpStatusCode == 200);
+                core.NavigationCompleted += onLoaded;
+                try
+                {
+                    core.Navigate(Page);
+                    await Task.WhenAny(loaded.Task, Task.Delay(6000));
+                }
+                finally { core.NavigationCompleted -= onLoaded; }
+                for (int wait = 0; wait < 25 && !closed; wait++)
+                {
+                    try
+                    {
+                        string ready = await viewer.ExecuteScriptAsync("document.body && document.body.classList.contains('stage-on') ? '1' : '0'");
+                        if (ready == "\"1\"") break;
+                    }
+                    catch (InvalidOperationException) { break; }
+                    await Task.Delay(60);
+                }
+                if (closed) return;
+                viewerReady = true;
                 message.Visibility = Visibility.Collapsed;
+                if (mode == ViewMode.Full) viewer.Visibility = Visibility.Visible;
             }
             catch (Exception error)
             {
@@ -395,6 +478,20 @@ namespace AiDeskDisplay
                 var savedMode = key.GetValue("ViewMode");
                 if (savedMode is int && Enum.IsDefined(typeof(ViewMode), savedMode))
                     mode = (ViewMode)(int)savedMode;
+                var savedMini = key.GetValue("MiniPosition") as string;
+                if (!String.IsNullOrEmpty(savedMini))
+                {
+                    try
+                    {
+                        Point position = Point.Parse(savedMini);
+                        var virtualScreen = new Rect(SystemParameters.VirtualScreenLeft, SystemParameters.VirtualScreenTop,
+                                                     SystemParameters.VirtualScreenWidth, SystemParameters.VirtualScreenHeight);
+                        if (IsMiniPositionVisible(position, miniWindow.Width, miniWindow.Height, virtualScreen))
+                            miniPosition = position;
+                    }
+                    catch (FormatException) { }
+                    catch (ArgumentException) { }
+                }
                 var saved = key.GetValue("Bounds") as string;
                 if (String.IsNullOrEmpty(saved)) return;
                 try
@@ -425,7 +522,23 @@ namespace AiDeskDisplay
                 key.SetValue("Pinned", window.Topmost ? 1 : 0, RegistryValueKind.DWord);
                 key.SetValue("Live", liveMode.IsChecked == true ? 1 : 0, RegistryValueKind.DWord);
                 key.SetValue("ViewMode", (int)mode, RegistryValueKind.DWord);
+                WriteMiniPosition(key);
             }
+        }
+
+        private void SaveMiniPosition()
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(SettingsKey))
+                WriteMiniPosition(key);
+        }
+
+        private void WriteMiniPosition(RegistryKey key)
+        {
+            if (key == null) return;
+            if (miniPosition.HasValue)
+                key.SetValue("MiniPosition", miniPosition.Value.ToString(CultureInfo.InvariantCulture));
+            else
+                key.DeleteValue("MiniPosition", false);
         }
     }
 }

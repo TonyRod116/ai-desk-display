@@ -50,7 +50,9 @@ namespace AiDeskDisplay
         public string SessionResetIn { get; private set; }
         public DrawingImage Mark { get; private set; }
         public bool WeeklyAvailable { get; private set; }
+        public bool SessionAvailable { get; private set; }
         public double WeeklyTimeFraction { get; private set; }
+        public double SessionTimeFraction { get; private set; }
         public double[] WeeklyParts { get; private set; }
         public double[] SessionParts { get; private set; }
 
@@ -70,7 +72,7 @@ namespace AiDeskDisplay
             }
 
             WeeklyAvailable = true;
-            WeeklyTimeFraction = Math.Min(1, (weekly.resets_at - now) / TimeSpan.FromDays(7).TotalSeconds);
+            WeeklyTimeFraction = Math.Max(0, Math.Min(1, (weekly.resets_at - now) / TimeSpan.FromDays(7).TotalSeconds));
             Remaining = weekly.remaining;
             string weeklyPercent = Percent(Remaining);
             WeeklyReading = weeklyPercent + (provider.aged ? "\u00b7" : "");
@@ -81,6 +83,8 @@ namespace AiDeskDisplay
             var session = provider.session;
             if (session != null && session.Available(now))
             {
+                SessionAvailable = true;
+                SessionTimeFraction = Math.Max(0, Math.Min(1, (session.resets_at - now) / TimeSpan.FromHours(5).TotalSeconds));
                 SessionReading = Percent(session.remaining);
                 SessionResetIn = Countdown(session.resets_at - now);
                 SessionParts = Segments(session.remaining, 5);
