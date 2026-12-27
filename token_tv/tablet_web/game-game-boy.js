@@ -933,6 +933,13 @@
       g.translate(0, s.shift);
       g.drawImage(cv.casing.canvas, 0, 0);
       g.drawImage(cv.lcd.canvas, LCD.x, LCD.y);
+      // Game Boy Pass 1: authentic recessed DMG-01 LCD inner shadow & delicate diagonal glass sheen
+      g.fillStyle = 'rgba(15, 56, 15, 0.16)';
+      g.fillRect(LCD.x, LCD.y, LCD.w, 2);
+      g.fillRect(LCD.x, LCD.y, 2, LCD.h);
+      g.fillStyle = 'rgba(255, 255, 240, 0.055)';
+      g.fillRect(LCD.x + 8, LCD.y + 4, 34, 2);
+      g.fillRect(LCD.x + 6, LCD.y + 6, 22, 2);
       if (cv.overlay) g.drawImage(cv.overlay.canvas, 0, 0);
       this.drawControls(s, g, game);
       g.restore();
@@ -969,10 +976,19 @@
       if (dir === 'none' && running) dir = 'right';
       const dp = parts['dpad-' + dir];
       if (dp) g.drawImage(dp, L.dpad.cx - L.dpad.arm - 1, L.dpad.cy - L.dpad.arm - 1);
-      for (const [name, b] of [['a', L.a], ['b', L.b]]) { const part = parts[name + (down(name) ? 1 : 0)]; if (part) g.drawImage(part, b.cx - b.r - 1, b.cy - b.r - 1); }
+      for (const [name, b] of [['a', L.a], ['b', L.b]]) {
+        const pressed = down(name);
+        const part = parts[name + (pressed ? 1 : 0)];
+        if (part) g.drawImage(part, b.cx - b.r - 1, b.cy - b.r - 1);
+        // Game Boy Pass 3: subtle tactile bevel highlight glint on pressed magenta buttons
+        if (pressed) { g.fillStyle = 'rgba(255, 220, 232, 0.22)'; g.fillRect(b.cx - 3, b.cy - 3, 4, 2); }
+      }
       for (const name of ['select', 'start']) { const part = parts[name + (down(name) ? 1 : 0)]; if (part) g.drawImage(part, L[name].x - 1, L[name].y - 1); }
-      const led = L.led;                                                          // the lamp's glow
-      g.fillStyle = 'rgba(255,60,80,.16)'; g.fillRect(led.x - 3, led.y - 3, 10, 10); g.fillStyle = 'rgba(255,90,110,.22)'; g.fillRect(led.x - 1, led.y - 1, 6, 6);
+      // Game Boy Pass 2: organic softly breathing battery power LED with crisp hot specular core!
+      const led = L.led, pulse = 0.88 + 0.12 * Math.sin((s.step || 0) * 0.09);
+      g.fillStyle = 'rgba(255,56,78,' + (0.17 * pulse).toFixed(3) + ')'; g.fillRect(led.x - 4, led.y - 4, 12, 12);
+      g.fillStyle = 'rgba(255,96,116,' + (0.28 * pulse).toFixed(3) + ')'; g.fillRect(led.x - 1, led.y - 1, 6, 6);
+      g.fillStyle = 'rgba(255,228,228,0.75)'; g.fillRect(led.x + 1, led.y + 1, 1, 1);
     },
     poke(api, x, y) {
       const s = this.s;

@@ -910,6 +910,33 @@
       paintGround(s.buf, s.proj, s.pal, world, light);
       g.putImageData(s.img, 0, 0);
       if (s.lib) { drawAir(g, s, world, geo.horizon); drawSprites(g, s, world, s.proj, light); } else drawPlainCar(g, world, geo);
+      // Token Run 3 extra studio passes: (1) warm horizon atmospheric glow band, (2) twilight stars + cruise speed sparkles, (3) crisp tail-light & asphalt bounce halo
+      const tt = world.t || 0, duskNight = clamp(1 - (light.alt || 0) * 1.35, 0, 1);
+      g.fillStyle = duskNight > 0.45 ? 'rgba(255, 108, 168, 0.10)' : 'rgba(255, 224, 162, 0.08)';
+      g.fillRect(0, Math.max(0, geo.horizon - 3), W, 5);
+      if (duskNight > 0.35) {
+        for (let i = 0; i < 10; i++) {
+          const tw = Math.sin(tt * 2.6 + i * 2.1);
+          if (tw > 0.35) {
+            g.fillStyle = (i % 3 === 0) ? 'rgba(176, 232, 255, 0.72)' : 'rgba(255, 248, 236, 0.68)';
+            g.fillRect(10 + ((i * 29) % (W - 20)), 8 + ((i * 19) % Math.max(12, geo.horizon - 18)), 1, 1);
+          }
+        }
+      }
+      const px = Math.round(playerScreenX(world, geo));
+      const py = Math.round(geo.carRow);
+      g.fillStyle = 'rgba(255, 62, 92, ' + (0.16 + duskNight * 0.14).toFixed(2) + ')';
+      g.fillRect(px - 14, py + 1, 28, 3);
+      g.fillStyle = 'rgba(255, 194, 128, ' + (0.12 + duskNight * 0.10).toFixed(2) + ')';
+      g.fillRect(px - 9, py + 4, 18, 2);
+      // Subtle peripheral asphalt speed glints whipping past the road edges!
+      for (let sp = 0; sp < 4; sp++) {
+        const u = ((tt * 3.8 + sp * 0.25) % 1);
+        const sy = Math.round(geo.horizon + 10 + u * u * (H - geo.horizon - 16));
+        const sx = (sp & 1) ? Math.round(W - 6 - (1 - u) * 26) : Math.round(4 + (1 - u) * 26);
+        g.fillStyle = 'rgba(255, 236, 198, ' + (0.28 * u).toFixed(2) + ')';
+        g.fillRect(sx, sy, 2, 1);
+      }
     },
     poke(api, x, y) { if (this.s) this.s.world.poke(x, y, this.s.geo.horizon); },
   };

@@ -2379,9 +2379,40 @@
         g.save();
         g.translate(shake, lift);
         safe('stage', () => st.def.back(g, s, m, cam, feet));
+        // Versus 3 extra studio passes: (1) background arena camera flashbulbs, (2) drifting atmospheric spotlight motes, (3) subtle active fighter energy rim!
+        if (!s.cheap) safe('arenaPolish', () => {
+          const stp = m.steps || 0;
+          // Pass 1: Occasional crisp photographer camera flashbulbs popping softly in the arena backdrop
+          for (let fl = 0; fl < 3; fl++) {
+            const cyc = (stp + fl * 53) % 140;
+            if (cyc < 3) {
+              const fx = 16 + ((fl * 73 + Math.floor(stp / 140) * 37) % (W - 32));
+              const fy = Math.max(24, feet - 74 + (fl % 2) * 14);
+              g.fillStyle = 'rgba(255, 252, 232, ' + (cyc === 0 ? '0.68' : '0.32') + ')';
+              g.fillRect(fx - 1, fy, 3, 1); g.fillRect(fx, fy - 1, 1, 3);
+            }
+          }
+          // Pass 2: Drifting arena spotlight dust motes floating calmly above the stage floor
+          for (let dm = 0; dm < 6; dm++) {
+            const dx = Math.round(18 + ((dm * 41 + stp * (0.28 + (dm % 3) * 0.1)) % (W - 36)));
+            const dy = Math.round(Math.max(20, feet - 88) + (dm % 3) * 22 + Math.sin(stp * 0.05 + dm * 1.8) * 5);
+            g.fillStyle = (dm & 1) ? 'rgba(255, 236, 186, 0.24)' : 'rgba(180, 232, 255, 0.22)';
+            g.fillRect(dx, dy, 1, 1);
+          }
+        });
         if (m.dim > 0.02) { g.fillStyle = 'rgba(8,10,34,' + (0.55 * m.dim * 2) + ')'; g.fillRect(-4, -4, W + 8, H + 8); }
         safe('reflections', () => drawReflections(g, s, m, cam, feet));
-        safe('shadows', () => { for (const f of m.f) drawShadow(g, s, f, cam, feet); });
+        safe('shadows', () => {
+          for (const f of m.f) {
+            drawShadow(g, s, f, cam, feet);
+            // Pass 3: Crisp subtle energy ground-rim pulse when a fighter launches an attack!
+            if (!s.cheap && f.state === 'attack') {
+              const ax = Math.round(f.x - cam);
+              g.fillStyle = f === m.f[0] ? 'rgba(255, 198, 92, 0.24)' : 'rgba(92, 224, 255, 0.24)';
+              g.fillRect(ax - 12, feet - 2, 24, 2);
+            }
+          }
+        });
         const order = m.f.slice().sort((a, b) => (a.state === 'attack') - (b.state === 'attack') || (b.state === 'kd') - (a.state === 'kd'));
         safe('fighters', () => { for (const f of order) drawFighter(g, s, f, cam, feet); });
         safe('projectiles', () => drawProjectiles(g, s, m, cam, feet));

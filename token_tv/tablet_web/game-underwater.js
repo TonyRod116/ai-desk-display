@@ -2004,6 +2004,42 @@
       drawDiverEntity(g, s, w.diver, pal, w.t);
     }
 
+    // Deep Blue 3 extra studio passes: (1) sunlit surface diamond sparkles, (2) bioluminescent coral/plankton shimmers, (3) headlamp illuminated micro-dust
+    if (!low) {
+      const tt = w.t;
+      // Pass 1: Crisp dancing sunlight sparkles along the upper translucent water surface
+      const sunVis = clamp(1 - pal.bioGlow * 0.85, 0.12, 0.85);
+      for (let i = 0; i < 8; i++) {
+        const tw = Math.sin(tt * 3.4 + i * 2.1);
+        if (tw > 0.45) {
+          const sx = Math.round(14 + ((i * 31 + Math.sin(tt * 0.7 + i) * 14) % (W - 28)));
+          const sy = Math.round(SURFACE_H + 3 + (i % 3) * 4);
+          g.fillStyle = 'rgba(232, 255, 252, ' + ((tw - 0.45) * sunVis * 1.1).toFixed(3) + ')';
+          g.fillRect(sx, sy, 2, 1);
+        }
+      }
+      // Pass 2: Gentle violet-cyan bioluminescent micro-spores pulsing over the reef floor at dusk/night
+      if (pal.bioGlow > 0.25) {
+        for (let k = 0; k < 6; k++) {
+          const bx = Math.round(24 + ((k * 43 + tt * (3.2 + (k % 2))) % (W - 48)));
+          const by = Math.round(SAND_Y - 10 - ((tt * 5.5 + k * 17) % 44));
+          const ba = (0.28 + 0.28 * Math.sin(tt * 3.8 + k * 1.7)) * pal.bioGlow;
+          g.fillStyle = (k & 1) ? ('rgba(136, 255, 248, ' + ba.toFixed(3) + ')') : ('rgba(210, 148, 255, ' + ba.toFixed(3) + ')');
+          g.fillRect(bx, by, 1, 1);
+        }
+      }
+      // Pass 3: Delicate sparkling plankton dust catching the hero diver's swim beam
+      if (!w.diver.inRoom) {
+        const dir = w.diver.facing < 0 ? -1 : 1;
+        for (let d = 0; d < 3; d++) {
+          const dx = Math.round(w.diver.x + dir * (14 + d * 7) + Math.sin(tt * 4 + d * 2) * 3);
+          const dy = Math.round(w.diver.y - 3 + Math.cos(tt * 3.2 + d * 1.9) * 4);
+          g.fillStyle = 'rgba(220, 252, 255, 0.42)';
+          g.fillRect(dx, dy, 1, 1);
+        }
+      }
+    }
+
     // 13. Shimmering bubbles, rising Scuba Bubble Rings & bioluminescent touch ripples
     for (const b of w.bubbles) drawBubble(g, b);
     for (const br of w.bubbleRings) drawBubbleRing(g, br);

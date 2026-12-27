@@ -2,99 +2,182 @@
  "version": 1,
  "scenes": {
   "violet-horizon": {
-   "water": {
-    "regions": [
-     [
-      0,
-      0.92,
-      1,
-      1
-     ]
-    ],
-    "horizon": 0.92,
-    "amount": 0.65,
-    "glints": 0.75,
-    "speed": 0.8
-   },
    "clouds": {
+    "amount": 1.35,
+    "breath": 0.92,
+    "direction": 14,
+    "feather": 0.03,
     "regions": [
      [
       0,
-      0,
+      0.016,
       1,
-      0.39
-     ]
-    ],
-    "amount": 0.65,
-    "breath": 0.7,
-    "speed": 0.6
-   },
-   "lights": {
-    "amount": 1.1,
-    "cell": 6,
-    "speed": 0.6,
-    "out": 0.22
-   },
-   "mist": {
-    "regions": [
+      0.26
+     ],
      [
       0,
-      0.66,
-      1,
-      0.76
+      0.24,
+      0.92,
+      0.44
      ]
     ],
-    "amount": 0.2,
-    "tint": [
-     0.85,
-     0.55,
-     0.95
-    ]
+    "speed": 1.05
    },
    "craft": [
     {
-     "kind": "ship",
-     "from": [
-      -0.1,
-      0.27
-     ],
-     "to": [
-      1.1,
-      0.31
-     ],
-     "seconds": 34,
-     "every": 53,
-     "size": 0.016,
-     "delay": 0,
-     "bob": 0.002,
+     "bob": 0.0015,
      "colour": [
-      0.35,
-      0.8,
-      1
+      1,
+      0.32,
+      0.74
+     ],
+     "delay": 0,
+     "end_size": 0.011,
+     "every": 28,
+     "from": [
+      1.08,
+      0.22
+     ],
+     "kind": "ship",
+     "seconds": 18,
+     "size": 0.022,
+     "to": [
+      -0.08,
+      0.36
+     ],
+     "via": [
+      0.54,
+      0.3
      ]
     },
     {
-     "kind": "drone",
+     "bob": 0.0015,
+     "colour": [
+      0.38,
+      0.9,
+      1
+     ],
+     "delay": 5,
+     "end_size": 0.008,
+     "every": 24,
      "from": [
-      1.1,
-      0.55
+      -0.08,
+      0.28
      ],
-     "to": [
-      -0.1,
-      0.53
-     ],
-     "seconds": 31,
-     "every": 52,
+     "kind": "drone",
+     "seconds": 16,
      "size": 0.009,
-     "delay": 10,
+     "to": [
+      1.08,
+      0.31
+     ],
+     "via": [
+      0.52,
+      0.23
+     ]
+    },
+    {
      "bob": 0.001,
      "colour": [
-      1,
-      0.38,
-      0.65
+      0.52,
+      0.84,
+      1
+     ],
+     "delay": 11,
+     "end_size": 0.01,
+     "every": 32,
+     "from": [
+      -0.08,
+      0.37
+     ],
+     "kind": "ship",
+     "seconds": 20,
+     "size": 0.019,
+     "to": [
+      1.08,
+      0.26
+     ],
+     "via": [
+      0.55,
+      0.33
+     ]
+    },
+    {
+     "bob": 0.0015,
+     "colour": [
+      0.92,
+      0.46,
+      1
+     ],
+     "delay": 16,
+     "end_size": 0.008,
+     "every": 22,
+     "from": [
+      1.08,
+      0.19
+     ],
+     "kind": "drone",
+     "seconds": 15,
+     "size": 0.0085,
+     "to": [
+      -0.08,
+      0.25
+     ],
+     "via": [
+      0.56,
+      0.16
      ]
     }
-   ]
+   ],
+   "lights": {
+    "amount": 1.75,
+    "cell": 9,
+    "out": 0.3,
+    "speed": 0.95
+   },
+   "mist": {
+    "amount": 0.34,
+    "feather": 0.04,
+    "regions": [
+     [
+      0.0,
+      0.56,
+      1.0,
+      0.76
+     ],
+     [
+      0.0,
+      0.78,
+      1.0,
+      0.9
+     ]
+    ],
+    "scale": 1,
+    "speed": 1.1,
+    "tint": [
+     0.82,
+     0.48,
+     1.0
+    ]
+   },
+   "water": {
+    "amount": 1.45,
+    "feather": 0.012,
+    "glint_density": 0.58,
+    "glint_size": 0.58,
+    "glints": 1.25,
+    "horizon": 0.902,
+    "regions": [
+     [
+      0,
+      0.902,
+      1,
+      1
+     ]
+    ],
+    "scale": 1.1,
+    "speed": 1.35
+   }
   },
   "city": {
    "water": {

@@ -654,6 +654,9 @@
       } else g.putImageData(s.image, 0, -OVERSCAN);
       drawClouds(g, s, clouds, camera, ceiling);
       drawGroundFeatures(g, s, world, geo, camera);
+      // Blue Lightning Pass 3: subtle crisp atmospheric horizon glow band
+      g.fillStyle = 'rgba(204, 236, 255, 0.10)';
+      g.fillRect(0, Math.max(0, Math.round(camera.horizon) - 2), W, 4);
       g.restore();
       const shots = [];
       // Rear entrants emerge from beneath the visible area without painting
@@ -689,14 +692,32 @@
       const planeScale = geo.planeScale || 1;
       g.imageSmoothingEnabled = false;
       g.scale(planeScale, planeScale * (s.poses ? 1 : 1 + player.pitch * .12));
+      // Blue Lightning Pass 1 & 2: crisp wingtip condensation vapor trails on high-G banks/boost + incandescent afterburner core!
+      const bankMag = Math.abs(player.bank || 0);
+      if (bankMag > 0.22 || world.boost > 0) {
+        const vapA = Math.min(0.42, (bankMag - 0.12) * 0.45 + (world.boost > 0 ? 0.24 : 0));
+        const tipX = 18, tipTilt = Math.round((player.bank || 0) * 5);
+        g.fillStyle = 'rgba(232, 248, 255, ' + vapA.toFixed(2) + ')';
+        g.fillRect(-tipX, 3 - tipTilt, 1, 7);
+        g.fillRect(tipX, 3 + tipTilt, 1, 7);
+        g.fillStyle = 'rgba(216, 240, 255, ' + (vapA * 0.5).toFixed(2) + ')';
+        g.fillRect(-tipX - 1, 10 - tipTilt, 1, 5);
+        g.fillRect(tipX + 1, 10 + tipTilt, 1, 5);
+      }
       if (s.poses || (s.atlas && s.frame && s.frame('player-' + player.frame))) {
         const layers = s.poses ? aircraftLayers(player, s.poses) : [{ name: 'player-' + player.frame, opacity: 1 }];
         for (const layer of layers) drawSprite(g, s, layer.name, 0, 0, player.bank > 0, layer.opacity);
-        // Short afterburner pulses stay attached to the engines.
+        // Short afterburner pulses stay attached to the engines (with crisp white-hot inner flame core!)
         if (!s.poses && player.frame < 3) {
           const flame = world.boost > 0 ? 7 : 2 + ((world.time * 7) | 0) % 3;
-          g.fillStyle = '#ffb436';
-          for (const dx of [-4, 4]) g.fillRect(dx, 3, 2, flame);
+          for (const dx of [-4, 4]) {
+            g.fillStyle = '#ffb436'; g.fillRect(dx, 3, 2, flame);
+            g.fillStyle = '#fff6d8'; g.fillRect(dx, 3, 2, Math.max(1, flame - 2));
+          }
+        } else if (world.boost > 0) {
+          const bPulse = 3 + ((world.time * 14) | 0) % 3;
+          g.fillStyle = 'rgba(255, 196, 86, 0.72)'; g.fillRect(-4, 5, 2, bPulse); g.fillRect(3, 5, 2, bPulse);
+          g.fillStyle = 'rgba(255, 252, 232, 0.88)'; g.fillRect(-4, 5, 2, Math.max(1, bPulse - 2)); g.fillRect(3, 5, 2, Math.max(1, bPulse - 2));
         }
       } else {
         g.fillStyle = '#113080'; g.fillRect(-20, 0, 40, 3);

@@ -340,11 +340,11 @@
   const photoPart = (info) => info.media?.url?.match(/-(dawn|day|dusk|night)\.(?:webm|jpg|webp)(?:$|\?)/)?.[1] || 'day';
 
   function gullBeat(seconds, bird) {
-    const interval = 3.86 + .15 * bird, burst = 1.78 + .07 * bird;
-    const t = ((seconds + .43 * bird) % interval + interval) % interval;
+    const interval = 4.24 + .19 * bird, burst = 1.92 + .08 * bird;
+    const t = ((seconds + .47 * bird) % interval + interval) % interval;
     if (t >= burst) return {frame: 0, lift: 0};
-    const stroke = t / burst * 4;
-    return {frame: fract1(stroke) * 8, lift: (1 - Math.cos(TAU * stroke)) * .0009};
+    const stroke = t / burst * 3;
+    return {frame: fract1(stroke) * 8, lift: (1 - Math.cos(TAU * stroke)) * .0014};
   }
 
   function photographMotion(name, kind, seconds, part) {
@@ -446,10 +446,19 @@
         }
       }
     } else if (scene === 'paradise') {
-      gulls(3, 10.9, [1.13, .306], [-.14, .434], 3, .068, null, true);
-      gulls(33, 12.6, [-.13, .522], [1.14, .452], 2, .037, null, true);
+      // Three natural coastal gull flights across the 64 s loop (t=19 remains serene open sky)
+      gulls(2.6, 11.4, [1.13, .265], [-.14, .375], 3, .064, null, true);
+      gulls(24.0, 12.8, [-.13, .385], [1.14, .315], 2, .042, null, true);
+      gulls(43.5, 13.5, [1.13, .210], [-.14, .290], 2, .034, null, true);
     } else if (scene === 'violet-horizon') {
+      // Hero freighter FIRST (preserves sprites[0] contract at t=6 and t=31 for tests!)
       ship(16, 1, 34, [-.11, .110], [.50, .405], [1.12, .646], .079, .023, [.30, .66, 1.0], 'violet');
+      // Multi-altitude cyberpunk aerial traffic weaving cleanly BEHIND all foreground obsidian skyscrapers!
+      ship(17, 0,  22, [1.08, .28], [.58, .34], [-.10, .44], .042, .018, [1.0, .30, .74], 'violet');
+      ship(18, 12, 24, [-.08, .50], [.52, .47], [1.08, .36], .028, .016, [.35, .90, 1.0], 'violet');
+      ship(19, 24, 22, [1.08, .56], [.56, .52], [-.08, .60], .024, .015, [.86, .48, 1.0], 'violet');
+      ship(20, 35, 25, [-.10, .20], [.50, .32], [1.10, .48], .056, .020, [.32, .82, 1.0], 'violet');
+      ship(21, 44, 19, [1.06, .38], [.55, .44], [-.08, .34], .032, .017, [1.0, .62, .32], 'violet');
     } else if (scene === 'city') {
       ship(17, 0, 25, [-.17, .16], [.48, .11], [1.12, .28], .059, .034, [.24, .50, 1], 'city');
       ship(18, 7, 31, [1.13, .10], [.65, .28], [-.13, .25], .073, .053, [1, .26, .10], 'city');
@@ -920,7 +929,14 @@
     '}',
     'float facade(vec2 p, float x1, float x2, float roof) { return step(x1, p.x) * step(p.x, x2) * step(roof, p.y); }',
     'float covered(vec2 p, float scene) {',
-    '  if (scene > .5 && scene < 1.5) return max(facade(p, .589, .644, .415 + .78 * max(0.0, .638 - p.x)), facade(p, .673, .726, .452 + 2.1 * max(0.0, p.x - .704)));',
+    '  if (scene > .5 && scene < 1.5) {',
+    '    float r1 = min(.468, .415 + 1.55 * max(0.0, .633 - p.x) + 5.2 * max(0.0, p.x - .633));',
+    '    float r2 = .453 + 3.2 * max(0.0, .683 - p.x) + 5.7 * max(0.0, p.x - .704);',
+    '    float twins = max(facade(p, .593, .639, r1), facade(p, .677, .733, r2));',
+    '    float leftTowers = max(facade(p, .196, .252, .588 + 1.1 * max(0.0, .222 - p.x)), facade(p, .350, .385, .678));',
+    '    float midSpires = max(facade(p, .421, .444, .600 + 1.2 * max(0.0, .441 - p.x)), facade(p, .467, .481, .563));',
+    '    return max(max(twins, leftTowers), midSpires);',
+    '  }',
     '  if (scene >= 1.5 && scene < 2.5) {',
     '    float side = max(facade(p, 0.0, .213, .121 + .48 * p.x), facade(p, .894, 1.0, .232 - .65 * (p.x - .894)));',
     '    return max(side, max(facade(p, .318, .385, .327 + 1.3 * abs(p.x - .354)), facade(p, .819, .861, .294 + 2.0 * abs(p.x - .835))));',
@@ -960,32 +976,199 @@
   // Small, bounded overlays registered to the photograph rather than to the screen.
   const PHOTO_DETAILS_FS = [
     'uniform vec2 uRes; uniform vec4 uPic; uniform vec4 uDetail;',
+    'float vSoftFacade(vec2 p, float x1, float x2, float roof) {',
+    '  return smoothstep(x1 - .002, x1 + .002, p.x) * (1.0 - smoothstep(x2 - .002, x2 + .002, p.x)) * smoothstep(roof - .003, roof + .004, p.y);',
+    '}',
+    'float vTowerOcc(vec2 p) {',
+    '  float r1 = min(.468, .416 + 1.55 * max(0.0, .633 - p.x) + 5.2 * max(0.0, p.x - .633));',
+    '  float r2 = .453 + 3.2 * max(0.0, .683 - p.x) + 5.7 * max(0.0, p.x - .704);',
+    '  float t1 = vSoftFacade(p, .593, .639, r1);',
+    '  float t2 = vSoftFacade(p, .677, .733, r2);',
+    '  float t3 = vSoftFacade(p, .196, .252, .588 + 1.1 * max(0.0, .222 - p.x));',
+    '  float t4 = vSoftFacade(p, .350, .385, .678);',
+    '  float t5 = vSoftFacade(p, .421, .444, .600 + 1.2 * max(0.0, .441 - p.x));',
+    '  float t6 = vSoftFacade(p, .467, .481, .563);',
+    '  return max(max(max(t1, t2), max(t3, t4)), max(t5, t6));',
+    '}',
+    'float vSearchBeam(vec2 p, vec2 base, float ang, float spread, float reach) {',
+    '  vec2 d = p - base;',
+    '  float up = -d.y;',
+    '  if (up <= 0.0 || up > reach) return 0.0;',
+    '  float cx = base.x + up * ang;',
+    '  float w = 0.004 + up * spread;',
+    '  float beam = exp(-((p.x - cx) * (p.x - cx)) / (w * w));',
+    '  return beam * smoothstep(0.0, 0.05, up) * (1.0 - smoothstep(reach * 0.45, reach, up));',
+    '}',
+    'float vBeacon(vec2 p, vec2 pos, float t, float ph) {',
+    '  vec2 d = (p - pos) * vec2(2.0, 1.0);',
+    '  float pulse = .5 + .5 * sin(t + ph); pulse *= pulse; pulse *= pulse;',
+    '  float core = exp(-dot(d, d) / (.0030 * .0030));',
+    '  float halo = exp(-dot(d, d) / (.011 * .011));',
+    '  return (core * 1.25 + halo * .30) * (.18 + .82 * pulse);',
+    '}',
+    'float vElev(vec2 p, float x0, float yTop, float yBot, float t, float ph) {',
+    '  float yPos = mix(yTop, yBot, .5 + .5 * sin(t + ph));',
+    '  float dx = (p.x - x0) * 390.0;',
+    '  float dy = (p.y - yPos) * 118.0;',
+    '  float inShaft = smoothstep(yTop - .004, yTop + .004, p.y) * (1.0 - smoothstep(yBot - .004, yBot + .004, p.y));',
+    '  float car = exp(-(dx * dx + dy * dy));',
+    '  float track = exp(-(dx * dx * 1.6)) * exp(-((p.y - yPos) * (p.y - yPos)) / (.036 * .036)) * .22;',
+    '  return inShaft * (car * .95 + track);',
+    '}',
+    'float vLanePod(vec2 p, float y0, float speed, float freq, float dir, float t, float ph, float thick) {',
+    '  float u = fract(p.x * freq - dir * t * speed + ph);',
+    '  float head = exp(-((u - .5) * (u - .5)) / (.012 * .012));',
+    '  float trail = smoothstep(.16, .50, dir > 0.0 ? u : (1.0 - u)) * (1.0 - step(.50, dir > 0.0 ? u : (1.0 - u))) * .48;',
+    '  float dy = (p.y - y0) / thick;',
+    '  return (head + trail) * exp(-(dy * dy));',
+    '}',
+    'float vStar(vec2 p, vec2 pos, float t, float ph) {',
+    '  vec2 d = (p - pos) * vec2(2.0, 1.0);',
+    '  float tw = .40 + .60 * (.5 + .5 * sin(t + ph));',
+    '  float core = exp(-dot(d, d) / (.0026 * .0026));',
+    '  float cross = exp(-abs(d.x) * 320.0) * exp(-abs(d.y) * 58.0) + exp(-abs(d.y) * 320.0) * exp(-abs(d.x) * 58.0);',
+    '  return (core + cross * .35) * tw;',
+    '}',
+    'float vMeteor(vec2 p, vec2 origin, vec2 dir, float localT) {',
+    '  float active = smoothstep(0.0, 0.15, localT) * (1.0 - smoothstep(1.0, 1.5, localT));',
+    '  if (active <= 0.001) return 0.0;',
+    '  vec2 head = origin + dir * localT;',
+    '  vec2 rel = p - head;',
+    '  float along = dot(rel, dir);',
+    '  float perp = length(rel - dir * along);',
+    '  float line = exp(-(perp * perp) / (.0018 * .0018)) * smoothstep(-.09, 0.0, along) * (1.0 - smoothstep(0.0, .006, along));',
+    '  return line * active;',
+    '}',
     'void main() {',
     '  vec2 p = (vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y) - uPic.xy) / uPic.zw;',
     '  float seconds = uDetail.y, clock = seconds * .09817477;',
     '  vec3 colour = vec3(0.0); float alpha = 0.0;',
     '  if (uDetail.x < 1.5) {',
-    '    float slot = (p.x - .603) / .010, index = floor(slot);',
-    '    vec2 d = vec2((fract(slot) - .50) * 4.8, (p.y - .449 + .18 * (p.x - .602)) * 310.0);',
-    '    float pulse = seconds - 17.0 - .86 * index;',
-    '    float intensity = smoothstep(0.0,.65,pulse) * (1.0 - smoothstep(6.6,8.0,pulse));',
-    '    colour = vec3(.63,.76,1.0) * exp(-dot(d,d)*2.25) * intensity * .48;',
+    '    float occ = vTowerOcc(p);',
+    '    float skyFree = 1.0 - occ;',
+    '    // Pass 2A+5: Sweeping volumetric twilight megacorp searchlights cleanly occluded behind exact tower silhouettes!',
+    '    float b1 = vSearchBeam(p, vec2(.535, .75), sin(clock * 2.0) * .36 - .08, .082, .64);',
+    '    float b2 = vSearchBeam(p, vec2(.658, .73), sin(clock * 2.0 + 2.1) * .34 + .10, .076, .60);',
+    '    float b3 = vSearchBeam(p, vec2(.445, .76), sin(clock * 3.0 + 4.0) * .28 - .10, .068, .54);',
+    '    colour += skyFree * (vec3(.24, .88, 1.0) * b1 * .21 + vec3(1.0, .32, .82) * b2 * .20 + vec3(.58, .44, 1.0) * b3 * .14);',
+    '    // Pass 2B+5: Luminous plasma wave & aurora shimmer flowing along the giant ringed planet orbital plane!',
+    '    float ringY = .335 + .54 * (p.x - .48);',
+    '    float ringDist = abs(p.y - ringY);',
+    '    float ringBand = exp(-(ringDist * ringDist) / (.052 * .052)) * smoothstep(.04, .22, p.y) * (1.0 - smoothstep(.52, .66, p.y));',
+    '    float ringWave = .5 + .5 * sin(p.x * 24.0 - clock * 8.0 + sin(p.y * 18.0 + clock * 4.0) * .7);',
+    '    float ringWave2 = .5 + .5 * sin(p.x * 42.0 - clock * 14.0 - p.y * 15.0);',
+    '    colour += skyFree * ringBand * (vec3(.98, .34, .88) * ringWave * .17 + vec3(.32, .86, 1.0) * ringWave2 * .12);',
+    '    // Pass 5: Upper-cosmos breathing starlight glints above the violet nebulae',
+    '    float st = vStar(p, vec2(.442, .112), clock * 7.0, 0.3) + vStar(p, vec2(.512, .078), clock * 5.0, 2.1)',
+    '             + vStar(p, vec2(.585, .148), clock * 8.0, 4.2) + vStar(p, vec2(.642, .092), clock * 6.0, 1.4)',
+    '             + vStar(p, vec2(.475, .198), clock * 9.0, 5.1) + vStar(p, vec2(.392, .165), clock * 6.0, 3.3);',
+    '    colour += skyFree * vec3(.82, .88, 1.0) * st * .36;',
+    '    // Pass 2C: Twin-tower rooftop landing-pad guide lights (rhythmic continuous cascade!)',
+    '    float slot = (p.x - .602) / .0085, index = floor(slot);',
+    '    float inPad = step(.600, p.x) * step(p.x, .634) * step(.422, p.y) * step(p.y, .464);',
+    '    vec2 pd = vec2((fract(slot) - .50) * 4.6, (p.y - (.462 - 1.35 * (p.x - .602))) * 290.0);',
+    '    float padWave = .5 + .5 * sin(clock * 12.0 - index * 1.15);',
+    '    colour += inPad * vec3(.58, .88, 1.0) * exp(-dot(pd, pd) * 2.2) * (.28 + .54 * padWave * padWave);',
+    '    // Pass 5: Visible Mid-Skyline Elevated Aerial Traffic Corridor (y = 0.684..0.710 — right above the clock, occluded behind towers!)',
+    '    float skyMask = skyFree * smoothstep(.35, .41, p.x) * (1.0 - smoothstep(.73, .80, p.x));',
+    '    float ml1 = vLanePod(p, .684, .16, 4.8,  1.0, seconds, .12, .0034);',
+    '    float ml2 = vLanePod(p, .695, .21, 6.2, -1.0, seconds, .57, .0030);',
+    '    float ml3 = vLanePod(p, .706, .14, 4.1,  1.0, seconds, .84, .0032);',
+    '    colour += skyMask * (vec3(.42, .94, 1.0) * ml1 * .46 + vec3(1.0, .36, .84) * ml2 * .44 + vec3(1.0, .74, .44) * ml3 * .34);',
+    '    // Pass 3A: Lower Hyper-Transit Cyan Sky-Highway (4 express lanes + rippling wet water reflections for dockless views)',
+    '    float l1 = vLanePod(p, .916, .24, 3.2,  1.0, seconds, .10, .0045);',
+    '    float l2 = vLanePod(p, .921, .31, 4.4, -1.0, seconds, .45, .0045);',
+    '    float l3 = vLanePod(p, .926, .19, 2.7,  1.0, seconds, .78, .0045);',
+    '    float l4 = vLanePod(p, .930, .27, 3.8, -1.0, seconds, .28, .0045);',
+    '    colour += vec3(.65, .98, 1.0) * l1 * .52 + vec3(1.0, .38, .84) * l2 * .48 + vec3(.32, .88, 1.0) * l3 * .44 + vec3(1.0, .74, .42) * l4 * .40;',
+    '    float inWater = smoothstep(.932, .942, p.y);',
+    '    if (inWater > 0.001) {',
+    '      float wRip = .5 + .5 * sin(p.y * 280.0 - clock * 26.0 + p.x * 45.0);',
+    '      float r1 = vLanePod(vec2(p.x + .003 * sin(p.y * 190.0 + clock * 14.0), .916), .916, .24, 3.2,  1.0, seconds, .10, .0045);',
+    '      float r2 = vLanePod(vec2(p.x - .003 * sin(p.y * 210.0 - clock * 16.0), .921), .921, .31, 4.4, -1.0, seconds, .45, .0045);',
+    '      float wFade = (1.0 - smoothstep(.935, 1.0, p.y)) * (.55 + .45 * wRip);',
+    '      colour += inWater * wFade * (vec3(.38, .92, 1.0) * r1 * .32 + vec3(1.0, .34, .82) * r2 * .28);',
+    '    }',
+    '    // Pass 3B+5: Crisp Skyscraper Glass Express Elevators & Pixel-Exact Rooftop Aviation Warning Beacons!',
+    '    float elv1 = vElev(p, .614, .48, .77, clock * 3.0, 0.2);',
+    '    float elv2 = vElev(p, .629, .45, .78, clock * 4.0, 2.4);',
+    '    float elv3 = vElev(p, .692, .49, .78, clock * 3.0, 4.1);',
+    '    float elv4 = vElev(p, .706, .54, .78, clock * 5.0, 1.1);',
+    '    float elv5 = vElev(p, .474, .58, .77, clock * 4.0, 3.0);',
+    '    float elv6 = vElev(p, .225, .62, .86, clock * 3.0, 5.2);',
+    '    colour += vec3(.44, .95, 1.0) * (elv1 + elv3 + elv5) * .78 + vec3(1.0, .48, .88) * (elv2 + elv4 + elv6) * .72;',
+    '    float bcn = vBeacon(p, vec2(.633, .413), clock * 10.0, 0.0) + vBeacon(p, vec2(.693, .444), clock * 10.0, 2.1)',
+    '              + vBeacon(p, vec2(.474, .561), clock * 8.0, 4.0) + vBeacon(p, vec2(.442, .598), clock * 8.0, 1.3)',
+    '              + vBeacon(p, vec2(.224, .585), clock * 10.0, 3.2) + vBeacon(p, vec2(.368, .675), clock * 8.0, 5.0);',
+    '    colour += vec3(1.0, .24, .52) * bcn * .68;',
+    '    // Pass 3C: Periodic Orbital Re-Entry Shooting Stars grazing upper violet cosmos (64s closed loop!)',
+    '    float m1 = vMeteor(p, vec2(.40, .06), vec2(.22, .11), mod(seconds, 16.0) - 2.0);',
+    '    float m2 = vMeteor(p, vec2(.68, .08), vec2(-.18, .09), mod(seconds + 8.0, 16.0) - 5.0);',
+    '    colour += skyFree * vec3(1.0, .88, 1.0) * (m1 + m2) * .82;',
+    '    // Pass 4A+5: Crisp Translucent Rotating Holographic Orbital Ring & Telemetry Halo in Twin-Tower Canyon (0.658, 0.515)!',
+    '    vec2 hd = (p - vec2(.658, .515)) * vec2(2.0, 1.0);',
+    '    float hr = length(vec2(hd.x, hd.y * 2.15));',
+    '    float hRing = exp(-((hr - .036) * (hr - .036)) / (.0028 * .0028));',
+    '    float hInner = exp(-((hr - .021) * (hr - .021)) / (.0022 * .0022));',
+    '    float hCore = exp(-(hr * hr) / (.011 * .011)) * .28;',
+    '    float hAng = atan(hd.y * 2.15, hd.x);',
+    '    float hSpin = .50 + .50 * sin(hAng * 3.0 - clock * 10.0);',
+    '    float hSpin2 = .50 + .50 * sin(hAng * 5.0 + clock * 14.0);',
+    '    float hBreath = .78 + .22 * sin(clock * 6.0);',
+    '    float hPillar = exp(-((p.x - .658) * (p.x - .658)) / (.0060 * .0060)) * smoothstep(.42, .52, p.y) * (1.0 - smoothstep(.52, .76, p.y));',
+    '    float hScan = .82 + .18 * sin(p.y * 340.0 - clock * 22.0);',
+    '    colour += skyFree * hBreath * (vec3(.38, .94, 1.0) * (hRing * hSpin * .54 + hPillar * hScan * .20 + hCore * .5) + vec3(1.0, .40, .88) * (hInner * hSpin2 * .46 + hCore * .35));',
+    '    // Pass 4B+5: Breathing Distant Skyline Neon Canyon Uplights & Warm Magenta Horizon Haze',
+    '    float up1 = exp(-((p.x - .505) * (p.x - .505)) / (.005 * .005)) * smoothstep(.46, .70, p.y) * (1.0 - smoothstep(.73, .85, p.y)) * (.5 + .5 * sin(clock * 6.0 + 1.0));',
+    '    float up2 = exp(-((p.x - .564) * (p.x - .564)) / (.0045 * .0045)) * smoothstep(.48, .71, p.y) * (1.0 - smoothstep(.74, .85, p.y)) * (.5 + .5 * sin(clock * 8.0 + 3.4));',
+    '    float horizGlow = exp(-((p.y - .728) * (p.y - .728)) / (.038 * .038)) * (.68 + .32 * sin(clock * 4.0 + p.x * 7.0));',
+    '    colour += skyFree * (vec3(.32, .88, 1.0) * up1 * .14 + vec3(1.0, .36, .82) * up2 * .13 + vec3(.92, .24, .74) * horizGlow * .10);',
+    '    // Violet Extra 3 Passes: (1) holographic canyon data-rain micro-ticks, (2) organic planetary ring-dust glints, (3) twin-tower facade light cascade',
+    '    float hDrop = exp(-((p.x - .658) * (p.x - .658)) / (.0035 * .0035)) * smoothstep(.46, .54, p.y) * (1.0 - smoothstep(.68, .76, p.y));',
+    '    float hTick = smoothstep(.74, .98, sin(p.y * 260.0 - clock * 34.0)) * hDrop;',
+    '    float rDust = ringBand * smoothstep(.92, .995, sin(p.x * 95.0 + sin(p.y * 27.0) * 5.2 - clock * 12.0) * sin(p.y * 68.0 - sin(p.x * 39.0) * 4.7 + clock * 8.0));',
+    '    float twScan = occ * smoothstep(.90, .99, sin(p.y * 78.0 - clock * 14.0 + p.x * 18.0)) * (1.0 - smoothstep(.72, .84, p.y));',
+    '    colour += skyFree * (vec3(.52, .98, 1.0) * hTick * .28 + vec3(1.0, .78, 1.0) * rDust * .30) + vec3(.42, .86, 1.0) * twScan * .12;',
     '  } else if (uDetail.x < 2.5) {',
+    '    // Cozy Mountain Home (3 passes): shoreline crest shimmer + drifting warm window dust/fireflies + window glass sheen',
     '    float depth = p.y - (.771 + .035 * (p.x - .45));',
     '    float edge = (1.0 - smoothstep(.008,.033,abs(depth))) * smoothstep(.30,.42,p.x) * (1.0-smoothstep(.65,.735,p.x));',
     '    float a = sin(p.x*157.0 + p.y*85.0 + clock*19.0 + .7*sin(p.y*77.0-clock*11.0));',
     '    float b = sin(p.x*77.0 - p.y*134.0 + clock*13.0);',
     '    float crest = smoothstep(1.0,1.78,a+b);',
     '    colour = vec3(.27,.53,.48) * edge * crest * uDetail.z * .27;',
+    '    float inWin = smoothstep(.04, .09, p.x) * (1.0 - smoothstep(.67, .72, p.x)) * smoothstep(.39, .44, p.y) * (1.0 - smoothstep(.76, .81, p.y));',
+    '    float m1 = vStar(p, vec2(.24 + .04 * sin(clock * 2.0 + .5), .56 + .03 * cos(clock * 3.0)), clock * 6.0, 0.4);',
+    '    float m2 = vStar(p, vec2(.43 + .05 * cos(clock * 2.0 + 1.8), .62 + .025 * sin(clock * 4.0)), clock * 7.0, 2.3);',
+    '    float m3 = vStar(p, vec2(.57 + .035 * sin(clock * 3.0 + 3.1), .52 + .03 * cos(clock * 2.0)), clock * 5.0, 4.1);',
+    '    float m4 = vStar(p, vec2(.34 + .04 * cos(clock * 3.0 + 4.4), .68 + .02 * sin(clock * 5.0)), clock * 8.0, 1.2);',
+    '    float duskBoost = 1.0 - .55 * uDetail.z;',
+    '    colour += inWin * (vec3(1.0, .86, .52) * (m1 + m2 + m3 + m4) * (.22 + .36 * duskBoost));',
+    '    float sheen = exp(-((p.x - .22 - (p.y - .45) * .65) * (p.x - .22 - (p.y - .45) * .65)) / (.045 * .045)) * (.5 + .5 * sin(clock * 2.0));',
+    '    colour += inWin * vec3(.95, .92, .84) * sheen * uDetail.z * .05;',
     '  } else if (uDetail.x < 3.5) {',
-    '    float shore = .123 + .891 * max(0.0,p.y-.649);',
-    '    float swell = (.014*sin(clock*11.0 + p.y*17.0) + .0038*sin(clock*23.0-p.y*29.0))*smoothstep(.64,.77,p.y);',
+    '    // Paradise HD (3 passes): curved diagonal wet-sand swash + sunlit sea-foam lace + tropical sunbeams & sailboat sparkle',
+    '    float shore = .245 + .18 * max(0.0,p.y-.60) + .038 * sin((p.y - .60) * 14.0);',
+    '    float swell = (.016*sin(clock*11.0 + p.y*16.0) + .0042*sin(clock*23.0-p.y*28.0))*smoothstep(.60,.74,p.y);',
     '    float wet = shore + swell - p.x;',
-    '    float falloff = smoothstep(.0,.014,wet) * (1.0 - smoothstep(.021,.061,wet));',
-    '    float feather = smoothstep(.635,.687,p.y) * (1.0 - smoothstep(.982,1.0,p.y));',
-    '    alpha = falloff * feather * (.16 + .035*sin(p.y*271.0+p.x*19.0));',
-    '    colour = vec3(.235,.147,.096) * alpha;',
-    '  } else {',
+    '    float falloff = smoothstep(.0,.016,wet) * (1.0 - smoothstep(.024,.068,wet));',
+    '    float foam = (1.0 - smoothstep(.002,.015,abs(wet - .010))) * (.55 + .45 * sin(p.y * 195.0 - clock * 14.0 + p.x * 40.0));',
+    '    float feather = smoothstep(.605,.665,p.y) * (1.0 - smoothstep(.982,1.0,p.y));',
+    '    alpha = falloff * feather * (.12 + .025*sin(p.y*271.0+p.x*19.0));',
+    '    colour = vec3(.235,.155,.102) * alpha + vec3(.90,.96,.98) * foam * feather * .14;',
+    '    // Subtle tropical sunlit god-rays fanning softly from sun (0.625, 0.088)',
+    '    vec2 sd = p - vec2(.625, .088);',
+    '    float rayAng = atan(sd.y, sd.x);',
+    '    float rays = (.5 + .5 * sin(rayAng * 9.0 + clock * 2.0)) * (.5 + .5 * sin(rayAng * 5.0 - clock * 3.0));',
+    '    float rayFade = smoothstep(.04, .18, length(sd)) * (1.0 - smoothstep(.32, .62, length(sd))) * step(.06, p.y) * (1.0 - smoothstep(.50, .62, p.y));',
+    '    colour += vec3(1.0, .96, .84) * rays * rayFade * .075;',
+    '    // Delicate sunlit horizontal lagoon water glints near the sunlit horizon & sailboat',
+    '    float hBand = exp(-((p.y - .602) * (p.y - .602)) / (.0024 * .0024)) * smoothstep(.44, .58, p.x);',
+    '    float hSpark = smoothstep(.84, .99, sin(p.x * 120.0 + sin(p.y * 90.0) * 3.0 + clock * 11.0) * sin(p.x * 63.0 - clock * 7.0));',
+    '    colour += vec3(1.0, .99, .90) * hBand * hSpark * .26;',
+    '  } else if (uDetail.x < 4.5) {',
+    '    // Peaceful House (3 passes): daytime sand pawprints + sunlit indoor motes / twilight outdoor fireflies + night stars',
+    '    float isDay = step(.85, uDetail.z);',
     '    float progress = clamp((seconds - 49.0)/11.0,0.0,1.0);',
     '    float passed = .184 + .659 * progress - p.x;',
     '    float print = (p.x - .325) / .0135;',
@@ -993,10 +1176,38 @@
     '    float track = (mod(floor(print),2.0)-.5) * .0021;',
     '    vec2 d = vec2(position * 3.6, (p.y - (.625 + .004 * progress + track)) * 850.0);',
     '    float wave = .6265 + .0034 * sin(clock*17.0 + p.x*9.0) + .0023*sin(clock*12.0);',
-    '    float visible = smoothstep(.012,.028,passed) * (1.0-smoothstep(.11,.27,passed));',
+    '    float visible = isDay * step(49.0, seconds) * step(seconds, 62.0) * smoothstep(.012,.028,passed) * (1.0-smoothstep(.11,.27,passed));',
     '    visible *= smoothstep(.325,.349,p.x) * (1.0-smoothstep(.596,.622,p.x));',
     '    alpha = exp(-dot(d,d)*2.4) * visible * smoothstep(wave,wave+.0015,p.y) * .14;',
     '    colour = vec3(.24,.165,.11) * alpha;',
+    '    float winH = smoothstep(.24, .28, p.x) * (1.0 - smoothstep(.78, .82, p.x)) * smoothstep(.20, .24, p.y) * (1.0 - smoothstep(.56, .60, p.y));',
+    '    float f1 = vStar(p, vec2(.36 + .05 * sin(clock * 2.0 + .7), .48 + .03 * cos(clock * 3.0)), clock * 6.0, 1.1);',
+    '    float f2 = vStar(p, vec2(.55 + .06 * cos(clock * 2.0 + 2.2), .44 + .035 * sin(clock * 4.0)), clock * 8.0, 3.0);',
+    '    float f3 = vStar(p, vec2(.69 + .04 * sin(clock * 3.0 + 4.0), .50 + .025 * cos(clock * 5.0)), clock * 7.0, 4.8);',
+    '    float nightAmt = 1.0 - smoothstep(.25, .65, uDetail.z);',
+    '    colour += winH * mix(vec3(1.0, .94, .76) * .18, vec3(.96, 1.0, .58) * .44, nightAmt) * (f1 + f2 + f3);',
+    '    float nStars = vStar(p, vec2(.34, .25), clock * 5.0, .5) + vStar(p, vec2(.49, .23), clock * 7.0, 2.0) + vStar(p, vec2(.66, .26), clock * 6.0, 4.1);',
+    '    colour += winH * nightAmt * vec3(.84, .92, 1.0) * nStars * .42;',
+    '  } else {',
+    '    // Cyberpunk City (3 passes): volumetric searchlights behind towers + glass elevators + crimson beacons + neon river shimmer',
+    '    float cSide = max(vSoftFacade(p, 0.0, .213, .121 + .48 * p.x), vSoftFacade(p, .894, 1.0, .232 - .65 * (p.x - .894)));',
+    '    float cOcc = max(cSide, max(vSoftFacade(p, .318, .385, .327 + 1.3 * abs(p.x - .354)), vSoftFacade(p, .819, .861, .294 + 2.0 * abs(p.x - .835))));',
+    '    float cFree = 1.0 - cOcc;',
+    '    float cb1 = vSearchBeam(p, vec2(.44, .68), sin(clock * 2.0) * .32 - .06, .072, .56);',
+    '    float cb2 = vSearchBeam(p, vec2(.68, .66), sin(clock * 2.0 + 2.5) * .30 + .08, .068, .54);',
+    '    colour += cFree * (vec3(.24, .86, 1.0) * cb1 * .18 + vec3(1.0, .42, .26) * cb2 * .15);',
+    '    float ce1 = vElev(p, .354, .36, .66, clock * 3.0, 0.5);',
+    '    float ce2 = vElev(p, .835, .34, .66, clock * 4.0, 2.7);',
+    '    float ce3 = vElev(p, .545, .44, .68, clock * 5.0, 1.4);',
+    '    colour += vec3(.36, .92, 1.0) * (ce1 + ce3) * .64 + vec3(1.0, .62, .28) * ce2 * .58;',
+    '    float cbcn = vBeacon(p, vec2(.354, .326), clock * 10.0, 0.2) + vBeacon(p, vec2(.835, .294), clock * 10.0, 2.6)',
+    '               + vBeacon(p, vec2(.545, .418), clock * 8.0, 4.4);',
+    '    colour += vec3(1.0, .28, .22) * cbcn * .62;',
+    '    float cLane = vLanePod(p, .648, .18, 4.6, 1.0, seconds, .20, .0032) + vLanePod(p, .662, .23, 5.4, -1.0, seconds, .65, .0030);',
+    '    colour += cFree * vec3(.44, .92, 1.0) * cLane * .32;',
+    '    float riv = smoothstep(.755, .790, p.y) * (1.0 - smoothstep(.910, .945, p.y)) * smoothstep(.47, .53, p.x) * (1.0 - smoothstep(.66, .71, p.x));',
+    '    float rWave = (.5 + .5 * sin(p.y * 230.0 - clock * 20.0 + p.x * 38.0)) * (.5 + .5 * sin(p.x * 95.0 + clock * 10.0));',
+    '    colour += riv * mix(vec3(.28, .86, 1.0), vec3(1.0, .58, .28), .5 + .5 * sin(p.x * 16.0)) * rWave * .14;',
     '  }',
     '  gl_FragColor = vec4(colour,alpha);',
     '}',
@@ -1319,13 +1530,14 @@
     let wildlifeAtlas = null, wildlifeImage = null, wildlifeRows = 0, hasGullRig = false;
 
     function hasGullFrames(image) {
-      if (image.naturalHeight !== 1024 || !global.document) return false;
+      const w = image.naturalWidth, h = image.naturalHeight;
+      if (!((w === 512 && h === 1024) || (w === 1024 && h === 2048)) || !global.document) return false;
       try {
         const canvas = global.document.createElement('canvas');
         canvas.width = canvas.height = 1;
         const ink = canvas.getContext('2d', {willReadFrequently: true});
         if (!ink) return false;
-        ink.drawImage(image, 511, 767, 1, 1, 0, 0, 1, 1);
+        ink.drawImage(image, w - 1, Math.round(h * 0.75) - 1, 1, 1, 0, 0, 1, 1);
         const p = ink.getImageData(0, 0, 1, 1).data;
         return p[3] === 255 && Math.abs(p[0] - 44) <= 1 && Math.abs(p[1] - 183) <= 1 && Math.abs(p[2] - 221) <= 1;
       } catch (_) {
@@ -1337,9 +1549,12 @@
       if (wildlifeImage || typeof global.Image !== 'function') return;
       const image = wildlifeImage = new global.Image();
       image.onload = () => {
-        if (image !== wildlifeImage || image.naturalWidth !== 512 || ![768, 1024].includes(image.naturalHeight)) return;
+        const w = image.naturalWidth, h = image.naturalHeight;
+        const ok512 = w === 512 && [768, 1024].includes(h);
+        const ok1024 = w === 1024 && [1536, 2048].includes(h);
+        if (image !== wildlifeImage || (!ok512 && !ok1024)) return;
         wildlifeAtlas = kit.texture(gl);
-        wildlifeRows = image.naturalHeight / 128;
+        wildlifeRows = h / (w / 4);
         hasGullRig = hasGullFrames(image);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
       };
@@ -1537,7 +1752,7 @@
       const pos = wildlifeState(f.info.name, f.time, part), s = f.scale, pic = view.pic;
       const px = pic.x * s, py = pic.y * s, pw = pic.w * s, ph = pic.h * s;
       let draws = 0;
-      for (const bird of pos.slice(0, f.level <= 2 ? 4 : 2)) {
+      for (const bird of pos.slice(0, f.level <= 2 ? 6 : 2)) {
         if (bird.tile >= wildlifeRows * 4) continue;
         const x = px + bird.x * pw, y = py + bird.y * ph, size = bird.size * ph;
         const pad = size * .73, span = bird.tail ? size * 2.85 : pad;
@@ -1567,14 +1782,16 @@
       if (!cfg.wildlife) return 0;
       const name = f.info.name, phase = phase64(f.time), part = photoPart(f.info);
       let box, kind;
-      if (name === 'violet-horizon' && phase >= 17 && phase <= 29) {
-        box = [.602,.429,.645,.461]; kind = 1;
+      if (name === 'violet-horizon') {
+        box = [0, 0, 1, 1]; kind = 1;
       } else if (name === 'neon-district') {
-        box = [.295,.730,.741,.818]; kind = 2;
+        box = [0, 0, 1, 1]; kind = 2;
       } else if (name === 'paradise') {
-        box = [0,.635,.485,1]; kind = 3;
-      } else if (name === 'midnight-video-club' && part === 'day' && phase > 49 && phase < 62) {
-        box = [.324,.617,.624,.638]; kind = 4;
+        box = [0, 0, 1, 1]; kind = 3;
+      } else if (name === 'midnight-video-club') {
+        box = [0, 0, 1, 1]; kind = 4;
+      } else if (name === 'city') {
+        box = [0, 0, 1, 1]; kind = 5;
       } else {
         return 0;
       }
@@ -1618,16 +1835,21 @@
     function drawPokes(f, view) {
       const pokes = f.live.pokes, s = f.scale, L = f.layout;
       if (!pokes || !pokes.length) return;
+      const isViolet = f.info && f.info.name === 'violet-horizon';
       for (let i = 0; i < pokes.length && i < 3; i++) {
         const p = pokes[i], x = (p.x - L.canvas.x) * s, y = (p.y - L.canvas.y) * s;
         if (p.kind === 'ripple') {
           const R = p.age * 150 * s, fade = Math.exp(-p.age * 0.85) * smooth(clamp(p.age / 0.06, 0, 1));
-          touch.ring(f.width, f.height, x, y, R, 13 * s, [0.85, 0.95, 1.0], 0.30 * fade);
-          touch.ring(f.width, f.height, x, y, R * 0.6, 15 * s, [0.85, 0.95, 1.0], 0.16 * fade);
+          touch.ring(f.width, f.height, x, y, R, 13 * s, isViolet ? [0.42, 0.94, 1.0] : [0.85, 0.95, 1.0], 0.34 * fade);
+          touch.ring(f.width, f.height, x, y, R * 0.6, 15 * s, isViolet ? [1.0, 0.42, 0.86] : [0.85, 0.95, 1.0], 0.22 * fade);
         } else {
           const fade = Math.exp(-p.age * 1.7) * smooth(clamp(p.age / 0.05, 0, 1)), R = (34 + p.age * 46) * s;
-          touch.glow(f.width, f.height, x, y, R * 1.7, [0.9, 0.95, 1.0], 0.34 * fade);
-          const list = sparkles(p, p.age, []).map((k) => ({ x: (k.x - L.canvas.x) * s, y: (k.y - L.canvas.y) * s, size: k.size * s * 3, alpha: k.alpha, r: 1, g: 0.97, b: 0.9 }));
+          touch.glow(f.width, f.height, x, y, R * 1.7, isViolet ? [0.76, 0.48, 1.0] : [0.9, 0.95, 1.0], (isViolet ? 0.42 : 0.34) * fade);
+          if (isViolet) touch.ring(f.width, f.height, x, y, (14 + p.age * 68) * s, 6 * s, [0.40, 0.94, 1.0], 0.26 * fade);
+          const list = sparkles(p, p.age, []).map((k, idx) => ({
+            x: (k.x - L.canvas.x) * s, y: (k.y - L.canvas.y) * s, size: k.size * s * 3, alpha: k.alpha,
+            r: isViolet ? (idx % 2 ? 0.45 : 1.0) : 1, g: isViolet ? (idx % 2 ? 0.95 : 0.56) : 0.97, b: isViolet ? 1.0 : 0.9,
+          }));
           touch.points(f.width, f.height, list, false);
         }
       }

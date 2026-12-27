@@ -1615,6 +1615,12 @@
         const x = Math.round(20 + u * 75), y = Math.round(10 + u * 15);
         if (!airHidden(s, x, y)) { g.fillStyle = '#f4f4ff'; g.globalAlpha = Math.sin(Math.PI * u) * d.stars; g.fillRect(x, y, 3, 1); g.globalAlpha = 1; }
       }
+      // City-Iso Pass 1: second offset shooting star in the upper night sky
+      const u2 = ((t + 51) % 89) / 1.9;
+      if (u2 < 1 && s.cloudAmount < .7) {
+        const x2 = Math.round(220 - u2 * 64), y2 = Math.round(12 + u2 * 14);
+        if (!airHidden(s, x2, y2)) { g.fillStyle = '#d8f4ff'; g.globalAlpha = Math.sin(Math.PI * u2) * d.stars * .9; g.fillRect(x2, y2, 3, 1); g.globalAlpha = 1; }
+      }
     });
     safely(s, 'moon', () => {
       if (d.moon < .03) return;
@@ -1674,6 +1680,25 @@
     drawRoof(s, g, d, q);
     drawWeather(s, g, d, q);
     drawAerial(s, g, d);
+    // City-Iso Pass 2 & 3: helicopter anti-collision nav strobe + rising rooftop steam wisps + gentle twilight beacon glints (never over data towers!)
+    safely(s, 'cityPolish', () => {
+      const t = s.clock;
+      if (s.heli && s.heli.active && Math.sin(t * 10) > 0.35) {
+        g.fillStyle = '#ff4c62';
+        g.globalAlpha = 0.85;
+        g.fillRect(Math.round(s.heli.x), Math.round(s.heli.y - 3), 2, 1);
+      }
+      // Subtle warm rooftop HVAC steam wisps drifting cleanly upward in the cityscape
+      g.fillStyle = d.stars > 0.4 ? '#8eb4d8' : '#eef6ff';
+      for (let i = 0; i < 5; i++) {
+        const age = (t * 0.35 + i * 0.21) % 1;
+        const sx = cx + 28 + ((i * 53) % (SIZE[0] - 56)) + Math.round(Math.sin(t * 1.4 + i) * 2);
+        const sy = cy + 92 + ((i * 37) % 110) - Math.round(age * 12);
+        g.globalAlpha = (1 - age) * 0.16;
+        g.fillRect(sx, sy, 2, 2);
+      }
+      g.globalAlpha = 1;
+    });
     safely(s, 'pokes', () => drawPokes(s, g));
     drawCourier(s, g);
     safely(s, 'towers', () => drawData(s, g));

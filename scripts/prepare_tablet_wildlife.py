@@ -141,16 +141,21 @@ def stage_catalogue(source, out, paradise):
     for row in city['lamps']['rows']:
         row.update(count=11, height=.021, y=.718)
     violet = scenes['violet-horizon']['live']
-    violet['clouds'].update(amount=.98, breath=.73, direction=12, speed=.78,
-                            regions=[[0, .016, 1, .21], [0, .22, .87, .38]])
-    violet['water'].update(amount=1.25, scale=1.08, speed=1.18, feather=.012, glints=.82, glint_size=.52,
-                           glint_density=.42, horizon=.902, regions=[[0, .902, 1, 1]])
-    violet['lights'].update(amount=1.4, speed=.60, cell=11, out=.26)
+    violet['clouds'].update(amount=1.35, breath=.92, direction=14, speed=1.05,
+                            regions=[[0, .016, 1, .26], [0, .24, .92, .44]])
+    violet['water'].update(amount=1.45, scale=1.10, speed=1.35, feather=.012, glints=1.25, glint_size=.58,
+                           glint_density=.58, horizon=.902, regions=[[0, .902, 1, 1]])
+    violet['lights'].update(amount=1.75, speed=.95, cell=9, out=.30)
+    violet['mist'].update(amount=.34, regions=[[0, .56, 1, .76], [0, .78, 1, .90]], tint=[.82, .48, 1.0])
     violet['craft'] = [
-        {'kind': 'ship', 'from': [1.15, .24], 'via': [.40, .46], 'to': [-.15, .40], 'size': .022,
-         'end_size': .011, 'seconds': 24, 'every': 64, 'delay': 18, 'bob': .001, 'colour': [1, .32, .70]},
-        {'kind': 'drone', 'from': [-.12, .445], 'via': [.49, .402], 'to': [1.14, .48], 'size': .015,
-         'end_size': .008, 'seconds': 22, 'every': 64, 'delay': 37, 'bob': .001, 'colour': [.43, .87, 1]},
+        {'kind': 'ship', 'from': [1.08, .22], 'via': [.54, .30], 'to': [-.08, .36], 'size': .022,
+         'end_size': .011, 'seconds': 18, 'every': 28, 'delay': 0, 'bob': .0015, 'colour': [1, .32, .74]},
+        {'kind': 'drone', 'from': [-.08, .28], 'via': [.52, .23], 'to': [1.08, .31], 'size': .009,
+         'end_size': .008, 'seconds': 16, 'every': 24, 'delay': 5, 'bob': .0015, 'colour': [.38, .90, 1]},
+        {'kind': 'ship', 'from': [-.08, .37], 'via': [.55, .33], 'to': [1.08, .26], 'size': .019,
+         'end_size': .010, 'seconds': 20, 'every': 32, 'delay': 11, 'bob': .001, 'colour': [.52, .84, 1]},
+        {'kind': 'drone', 'from': [1.08, .19], 'via': [.56, .16], 'to': [-.08, .25], 'size': .0085,
+         'end_size': .008, 'seconds': 15, 'every': 22, 'delay': 16, 'bob': .0015, 'colour': [.92, .46, 1]},
     ]
     beach = scenes['paradise']
     beach['live'].pop('craft', None)
