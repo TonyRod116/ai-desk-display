@@ -612,6 +612,120 @@
     g.restore();
   }
 
+  /* ---------------------------------------------------------------- Atari Lynx real-hardware engine (Blue Lightning) */
+  const LYNX_ROM_URL = '/assets/lynx-blue-lightning.lnx';
+  const LYNX_STATE_URLS = [
+    '/assets/lynx-blue-lightning-0.state',
+    '/assets/lynx-blue-lightning-1.state',
+    '/assets/lynx-blue-lightning-2.state',
+    '/assets/lynx-blue-lightning-3.state',
+  ];
+  const LYNX_MISSION_FRAMES = 42 * 90; // ~42s at 1.5x turbo speed before rotating to the next iconic mission
+
+  function createLynxPilotAi() {
+    return {
+      tick: 0, steerDir: 1, steerTimer: 32, pitchDir: 0, pitchTimer: 40,
+      rollTimer: 0, rollSide: 1, missileCd: 14, pokeRoll: 0,
+    };
+  }
+
+  /** Live framebuffer-scanning Top-Gun Ace pilot for real Atari Lynx Blue Lightning. */
+  function lynxPilotStep(emu, ai, btn, boostActive) {
+    ai.tick++;
+    const fb = emu.fb;
+    let lockX = 0, lockN = 0;
+    let foeX = 0, foeY = 0, foeN = 0;
+    let tarmacGrey = 0;
+
+    // Scan sky combat zone (y=16..58) for real red target lock-on brackets & dark enemy fighters
+    for (let y = 16; y <= 58; y += 3) {
+      for (let x = 14; x <= 146; x += 3) {
+        const off = (y * 160 + x) * 4;
+        const r = fb[off], g = fb[off + 1], b = fb[off + 2];
+        if (r > 200 && g < 60 && b < 60) { lockX += x; lockN++; }
+        else if (r < 40 && g < 40 && b < 50) { foeX += x; foeY += y; foeN++; }
+      }
+    }
+    // Detect runway tarmac at bottom-center so respawned jet climbs cleanly right off the runway!
+    for (let x = 55; x <= 105; x += 5) {
+      const off = (88 * 160 + x) * 4;
+      const r = fb[off], g = fb[off + 1], b = fb[off + 2];
+      if (r > 60 && r < 140 && Math.abs(r - g) < 22 && b > r && b < 160) tarmacGrey++;
+    }
+
+    if (ai.steerTimer > 0) ai.steerTimer--;
+    if (ai.pitchTimer > 0) ai.pitchTimer--;
+    if (ai.missileCd > 0) ai.missileCd--;
+    if (ai.rollTimer > 0) ai.rollTimer--;
+
+    // Periodic dramatic 360-degree Lynx barrel roll (~every 5s) or user-triggered barrel roll!
+    if (ai.rollTimer === 0 && (ai.pokeRoll !== 0 || (ai.tick % 320 === 150 && tarmacGrey < 5))) {
+      ai.rollTimer = 32;
+      ai.rollSide = ai.pokeRoll !== 0 ? ai.pokeRoll : (((ai.tick >> 8) & 1) ? 1 : -1);
+      ai.pokeRoll = 0;
+    }
+
+    let mask = 0;
+    // Engage real Atari Lynx Afterburner (OPT1) continuously for blistering arcade speed!
+    if (boostActive || (ai.tick % 190) < 182) mask |= btn.OPT1;
+
+    // Fast runway takeoff climb when on tarmac
+    if (tarmacGrey >= 5) {
+      mask |= btn.DOWN | btn.OPT1;
+      return mask;
+    }
+
+    if (ai.rollTimer > 0) {
+      // Official Atari Lynx Blue Lightning 360-degree Barrel Roll: OPT2 + LEFT/RIGHT!
+      mask |= btn.OPT2 | (ai.rollSide > 0 ? btn.RIGHT : btn.LEFT);
+      if ((ai.tick & 3) < 2) mask |= btn.A;
+      if (ai.rollTimer === 28 && ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 24; }
+      return mask;
+    }
+
+    if (lockN >= 2) {
+      const cx = lockX / lockN;
+      if (cx < 72) mask |= btn.LEFT;
+      else if (cx > 88) mask |= btn.RIGHT;
+      mask |= btn.A;
+      if (ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 26; }
+    } else if (foeN >= 3) {
+      const cx = foeX / foeN, cy = foeY / foeN;
+      if (cx < 70) mask |= btn.LEFT;
+      else if (cx > 90) mask |= btn.RIGHT;
+      if (cy < 32) mask |= btn.DOWN;
+      else if (cy > 48) mask |= btn.UP;
+      if ((ai.tick % 6) < 4) mask |= btn.A;
+      if (Math.abs(cx - 80) < 26 && ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 38; }
+    } else {
+      if (ai.steerTimer === 0) {
+        ai.steerDir = ((ai.tick * 7) % 3) - 1;
+        ai.steerTimer = 18 + ((ai.tick * 13) % 24);
+      }
+      if (ai.pitchTimer === 0) {
+        ai.pitchDir = ((ai.tick * 5) % 3) - 1;
+        ai.pitchTimer = 26 + ((ai.tick * 11) % 26);
+      }
+      if (ai.steerDir < 0) mask |= btn.LEFT;
+      else if (ai.steerDir > 0) mask |= btn.RIGHT;
+      if (ai.pitchDir < 0) mask |= btn.UP;
+      else if (ai.pitchDir > 0) mask |= btn.DOWN;
+      if ((ai.tick % 9) < 5) mask |= btn.A;
+      if ((ai.tick % 68) === 0 && ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 34; }
+    }
+    return mask;
+  }
+
+  function lynxFrameAlive(fb) {
+    // Check top-right white score bar border (y=1, x=118..156) and non-black playfield
+    let white = 0;
+    for (let x = 118; x <= 156; x += 2) {
+      const off = (1 * 160 + x) * 4;
+      if (fb[off] > 200 && fb[off + 1] > 200 && fb[off + 2] > 200) white++;
+    }
+    return white >= 8;
+  }
+
   const scene = {
     size: [W, H],
     init(api) {
@@ -633,7 +747,54 @@
       this.s = { world, image, pixels: image ? new Uint32Array(image.data.buffer) : null,
         surface, surfaceContext: surface && surface.getContext('2d'), cloudArt: cloudPoses ? null : makeCloudArt(), cloudPoses, frame, poses, poseBounds, legacyTop,
         enemyPoses: api.atlas ? readEnemyPoseGrid(api.json, frame, api.atlas) : null, atlas: api.atlas || null,
-        missiles: [], rollFx: 0 };
+        missiles: [], rollFx: 0, lynx: null };
+      if (global.LynxEmu && typeof api.loadBytes === 'function') this.initLynx(api);
+    },
+    initLynx(api) {
+      const LynxEmu = global.LynxEmu;
+      const lx = {
+        active: false, loading: true, emu: null, states: [], slot: 0,
+        ai: createLynxPilotAi(), acc: 0, missionFrames: 0, deadFrames: 0,
+        fade: 0, fadeDir: 0, pendingSlot: -1, showHud: false,
+        fbCanvas: null, fbCtx: null, fbImg: null,
+      };
+      this.s.lynx = lx;
+      if (typeof document !== 'undefined') {
+        const c = document.createElement('canvas');
+        c.width = 160; c.height = 102;
+        const x = c.getContext('2d');
+        if (x && typeof x.createImageData === 'function') {
+          x.imageSmoothingEnabled = false;
+          lx.fbCanvas = c; lx.fbCtx = x; lx.fbImg = x.createImageData(160, 102);
+        }
+      }
+      Promise.all([
+        api.loadBytes(LYNX_ROM_URL),
+        ...LYNX_STATE_URLS.map((u) => api.loadBytes(u).catch(() => null)),
+      ]).then(async ([rom, ...states]) => {
+        lx.loading = false;
+        if (!rom || rom.byteLength < 65536) return;
+        const valid = states.filter((b) => b && b.byteLength > 10000);
+        if (!valid.length) return;
+        try {
+          const emu = await LynxEmu.create(rom);
+          if (!this.s || this.s.lynx !== lx) { emu.destroy(); return; }
+          lx.emu = emu;
+          lx.states = valid;
+          lx.slot = 0;
+          emu.loadState(valid[0]);
+          lx.ai = createLynxPilotAi();
+          lx.active = true;
+        } catch (_) {
+          lx.active = false;
+        }
+      }).catch(() => { lx.loading = false; });
+    },
+    switchLynxMission(nextSlot) {
+      const lx = this.s && this.s.lynx;
+      if (!lx || !lx.active || !lx.states.length) return;
+      lx.pendingSlot = ((nextSlot % lx.states.length) + lx.states.length) % lx.states.length;
+      lx.fadeDir = 1;
     },
     step(api, dt) {
       if (!this.s) return;
@@ -644,10 +805,217 @@
         s.missiles[i].age += dt;
         if (s.missiles[i].age > 1.25) s.missiles.splice(i, 1);
       }
+      const lx = s.lynx;
+      if (lx && lx.active && lx.emu) {
+        const emu = lx.emu;
+        const btn = global.LynxEmu.Button;
+        const stepDt = finite(dt) ? Math.min(dt, 0.1) : STEP;
+        if (lx.fadeDir !== 0) {
+          lx.fade = clamp(lx.fade + lx.fadeDir * stepDt * 3.8, 0, 1);
+          if (lx.fadeDir > 0 && lx.fade >= 1) {
+            if (lx.pendingSlot >= 0 && lx.states[lx.pendingSlot]) {
+              lx.slot = lx.pendingSlot;
+              emu.loadState(lx.states[lx.slot]);
+              lx.ai = createLynxPilotAi();
+              lx.missionFrames = 0;
+              lx.deadFrames = 0;
+            }
+            lx.pendingSlot = -1;
+            lx.fadeDir = -1;
+          } else if (lx.fadeDir < 0 && lx.fade <= 0) {
+            lx.fadeDir = 0;
+          }
+        }
+        // Blistering arcade speed: 1.6x cruise (~96 Lynx FPS + real OPT1 Afterburner!), surging to 2.2x Mach-2 Overdrive (~132 Lynx FPS) on tap/PC heat!
+        const mood = api && typeof api.mood === 'function' ? api.mood() : null;
+        const overdrive = s.world.boost > 0 || (mood && mood.pcHeat > 0.38);
+        const speedHz = overdrive ? 132 : 96;
+        lx.acc += stepDt * speedHz;
+        let ran = 0;
+        const maxSteps = overdrive ? 6 : 4;
+        while (lx.acc >= 1 && ran < maxSteps) {
+          lx.acc -= 1;
+          ran++;
+          const mask = lynxPilotStep(emu, lx.ai, btn, overdrive);
+          emu.setButtons(mask);
+          emu.stepFrame(true);
+          lx.missionFrames++;
+          if (lynxFrameAlive(emu.fb)) lx.deadFrames = 0;
+          else lx.deadFrames++;
+          if (lx.fadeDir === 0 && (lx.deadFrames > 40 || lx.missionFrames > LYNX_MISSION_FRAMES)) {
+            this.switchLynxMission(lx.slot + 1);
+          }
+        }
+      }
+    },
+    drawLynx(api, g) {
+      const s = this.s, lx = s && s.lynx;
+      if (!lx || !lx.active || !lx.emu || !lx.fbCanvas || !lx.fbCtx || !lx.fbImg) return false;
+      const fb = lx.emu.fb;
+      lx.fbImg.data.set(fb);
+      lx.fbCtx.putImageData(lx.fbImg, 0, 0);
+      g.imageSmoothingEnabled = false;
+
+      const world = s.world;
+      const vb = (api && api.view && finite(api.view.bottom)) ? clamp(api.view.bottom, 110, H) : H;
+      const srcY = lx.showHud ? 0 : 11;
+      const srcH = lx.showHud ? 102 : 89;
+      // Full-bleed 200px width preserving crisp Lynx aspect (1.25x width, clean 1.26..1.42x vertical)
+      const viewH = lx.showHud ? 128 : (vb < 220 ? Math.min(120, Math.max(96, Math.round(vb * 0.66))) : 142);
+      const viewY = vb < 220
+        ? clamp(Math.round(vb - viewH - 4), 24, H - viewH)
+        : clamp(Math.round((vb - viewH) * 0.44), 38, H - viewH - 20);
+
+      // 1. Seamless upper sky extension sampled from far-left/far-right Lynx sky margins (immune to center bonus text!)
+      const sampleRowAvg = (rowY, xs) => {
+        let r = 0, gr = 0, b = 0, n = 0;
+        for (const sx of xs) {
+          const off = (rowY * 160 + sx) * 4;
+          const pr = fb[off], pg = fb[off + 1], pb = fb[off + 2];
+          if (pr + pg + pb > 40) { r += pr; gr += pg; b += pb; n++; }
+        }
+        return n ? [Math.round(r / n), Math.round(gr / n), Math.round(b / n)] : [56, 188, 248];
+      };
+      const skyEdge = sampleRowAvg(13, [2, 6, 12, 148, 154, 158]);
+      const skyMid = sampleRowAvg(22, [2, 6, 12, 148, 154, 158]);
+      const skyGrad = g.createLinearGradient(0, 0, 0, viewY + 6);
+      skyGrad.addColorStop(0, `rgb(${Math.max(0, skyEdge[0] - 26)},${Math.max(0, skyEdge[1] - 40)},${Math.min(255, skyEdge[2] + 8)})`);
+      skyGrad.addColorStop(0.75, `rgb(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]})`);
+      skyGrad.addColorStop(1, `rgb(${skyMid[0]},${skyMid[1]},${skyMid[2]})`);
+      g.fillStyle = skyGrad;
+      g.fillRect(0, 0, W, viewY + 6);
+
+      // High-altitude drifting clouds in the upper sky extension
+      if (viewY > 18) {
+        g.fillStyle = 'rgba(242, 250, 255, 0.72)';
+        for (let i = 0; i < 5; i++) {
+          const cx = Math.round(((i * 53 + world.time * (22 + i * 5)) % (W + 44)) - 22);
+          const cy = Math.round(6 + (i % 3) * Math.max(6, (viewY - 14) / 3));
+          const cw = 16 + (i % 3) * 8;
+          g.fillRect(cx, cy + 2, cw, 3);
+          g.fillRect(cx + 3, cy, cw - 6, 3);
+        }
+      }
+
+      // 2. Seamless lower perspective ground rush sampled live from outer Lynx terrain margins (NEVER stretches/repeats trees or jet!)
+      const botStart = viewY + viewH;
+      if (botStart < H) {
+        const botH = H - botStart;
+        const gA = sampleRowAvg(84, [3, 9, 15, 145, 151, 157]);
+        const gB = sampleRowAvg(94, [3, 9, 15, 145, 151, 157]);
+        const gDark = [Math.max(0, Math.round(gB[0] * 0.72)), Math.max(0, Math.round(gB[1] * 0.72)), Math.max(0, Math.round(gB[2] * 0.72))];
+        const gMid = [Math.round((gA[0] + gB[0]) * 0.5), Math.round((gA[1] + gB[1]) * 0.5), Math.round((gA[2] + gB[2]) * 0.5)];
+        const gLit = [Math.min(255, Math.round(gA[0] * 1.12)), Math.min(255, Math.round(gA[1] * 1.12)), Math.min(255, Math.round(gA[2] * 1.12))];
+
+        // Base perspective ground gradient matching live biome (Farmland / Red Canyon / Ocean / Snow)
+        const baseGrad = g.createLinearGradient(0, botStart, 0, H);
+        baseGrad.addColorStop(0, `rgb(${gMid[0]},${gMid[1]},${gMid[2]})`);
+        baseGrad.addColorStop(1, `rgb(${gDark[0]},${gDark[1]},${gDark[2]})`);
+        g.fillStyle = baseGrad;
+        g.fillRect(0, botStart, W, botH);
+
+        // Crisp high-speed horizontal perspective terrain strips rushing toward viewer (zero vertical stretch!)
+        const speedScale = world.boost > 0 ? 15.5 : 10.5;
+        const phase = (world.time * speedScale) % 1;
+        for (let row = 0; row < 12; row++) {
+          const u0 = (row + phase) / 12;
+          const u1 = (row + 0.55 + phase) / 12;
+          const y0 = botStart + Math.floor(u0 * u0 * botH);
+          const y1 = botStart + Math.ceil(Math.min(1, u1 * u1) * botH);
+          const hBand = Math.max(1, y1 - y0);
+          if (y0 >= H) continue;
+          const col = (row & 1) ? gLit : gDark;
+          g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(0.22 + u0 * 0.18).toFixed(2)})`;
+          g.fillRect(0, y0, W, hBand);
+          // Subtle lateral passing ground texture dashes in perspective
+          const segW = Math.max(8, Math.round(12 + u0 * 32));
+          const shift = Math.round(((row * 37 + Math.floor(world.time * speedScale)) % segW));
+          g.fillStyle = `rgba(${gA[0]},${gA[1]},${gA[2]},0.22)`;
+          for (let px = -shift; px < W; px += segW * 2) {
+            g.fillRect(px, y0, segW, Math.max(1, hBand >> 1));
+          }
+        }
+        // Subtle vignette darkening behind the translucent glass dock at bottom
+        const gGrad = g.createLinearGradient(0, botStart, 0, H);
+        gGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        gGrad.addColorStop(1, 'rgba(4, 10, 22, 0.42)');
+        g.fillStyle = gGrad;
+        g.fillRect(0, botStart, W, botH);
+      }
+
+      // 3. Draw the crisp REAL Atari Lynx 3D Suzy engine frame!
+      g.save();
+      if (s.rollFx > 0 && typeof g.rotate === 'function') {
+        g.translate(W / 2, viewY + viewH / 2);
+        g.rotate(Math.sin((s.rollFx / 0.75) * Math.PI * 2) * 0.08);
+        g.translate(-W / 2, -(viewY + viewH / 2));
+      }
+      g.drawImage(lx.fbCanvas, 0, srcY, 160, srcH, 0, viewY, W, viewH);
+      g.restore();
+
+      // Feather top 6px seam between extended sky and Lynx dithered sky
+      if (!lx.showHud) {
+        const seam = g.createLinearGradient(0, viewY - 3, 0, viewY + 8);
+        seam.addColorStop(0, `rgba(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]},0.85)`);
+        seam.addColorStop(1, `rgba(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]},0)`);
+        g.fillStyle = seam;
+        g.fillRect(0, Math.max(0, viewY - 3), W, 11);
+      }
+
+      // 4. Preserve ALL our cool atmospheric, Mach speed & interactive missile effects!
+      const horizonY = viewY + Math.round(viewH * (lx.showHud ? 0.64 : 0.59));
+      g.fillStyle = 'rgba(204, 236, 255, 0.14)';
+      g.fillRect(0, Math.max(0, horizonY - 2), W, 4);
+
+      const mood = api && typeof api.mood === 'function' ? api.mood() : null;
+      const turbo = world.boost > 0 || (mood && mood.pcHeat > 0.38);
+      // Blistering Mach speed lines along screen edges (always active at cruise, intense on Mach-2 Boost!)
+      const lineCount = turbo ? 10 : 5;
+      g.fillStyle = turbo ? 'rgba(200, 244, 255, 0.46)' : 'rgba(200, 240, 255, 0.22)';
+      for (let k = 0; k < lineCount; k++) {
+        const sp = ((world.time * (turbo ? 11 : 6.5) + k * 0.13) % 1);
+        const mx = (k & 1) ? W - 2 - Math.round((1 - sp) * (turbo ? 24 : 14)) : Math.round((1 - sp) * (turbo ? 24 : 14));
+        const my = Math.round(14 + ((k * 37 + world.time * (turbo ? 160 : 95)) % Math.max(40, vb - 28)));
+        g.fillRect(mx, my, 2, turbo ? 14 : 8);
+      }
+
+      // Interactive Twin Homing Missiles + mid-air explosion overlay on user tap!
+      if (s.missiles && s.missiles.length) {
+        for (const m of s.missiles) {
+          const u = clamp(m.age / 0.75, 0, 1);
+          const tx = 100 + m.tx * 42;
+          const ty = Math.max(viewY + 12, horizonY - 6);
+          if (m.age < 0.75) {
+            const mx = Math.round(lerp(m.sx, tx, u));
+            const my = Math.round(lerp(m.sy, ty, u));
+            g.fillStyle = 'rgba(232, 248, 255, ' + (0.72 * (1 - u * 0.35)).toFixed(2) + ')';
+            g.fillRect(mx, my + 2, 2, Math.max(4, Math.round(12 * (1 - u * 0.5))));
+            g.fillStyle = '#FFE478';
+            g.fillRect(mx, my, 2, 2);
+          } else {
+            const bu = (m.age - 0.75) / 0.40;
+            const br = Math.round(5 + bu * 16);
+            g.fillStyle = bu < 0.45 ? '#FFF4A8' : '#FF7836';
+            g.fillRect(Math.round(tx - br / 2), Math.round(ty - br / 2), br, br);
+            g.fillStyle = '#FFFFFF';
+            g.fillRect(Math.round(tx - 2), Math.round(ty - 2), 4, 4);
+          }
+        }
+      }
+
+      if (lx.fade > 0.01) {
+        g.globalAlpha = clamp(lx.fade, 0, 1);
+        g.fillStyle = '#061426';
+        g.fillRect(0, 0, W, H);
+        g.globalAlpha = 1;
+      }
+      return true;
     },
     draw(api, g) {
       const s = this.s;
-      if (!s || !s.pixels) return;
+      if (!s) return;
+      if (this.drawLynx(api, g)) return;
+      if (!s.pixels) return;
       const world = s.world, geo = layout(api.view && api.view.bottom, s.poseBounds), player = aircraft(world.time, geo, world.seed);
       const camera = cameraAt(world.time, geo, player), enemyGeo = Object.assign({}, geo, {
         horizon: camera.horizon, planeY: geo.planeY - (geo.horizonOffset || 0),
@@ -803,6 +1171,13 @@
       if (!this.s || !finite(x) || !finite(y)) return;
       this.s.world.boost = 3;
       this.s.rollFx = 0.75;
+      const lx = this.s.lynx;
+      if (lx && lx.active) {
+        if (x < 34) { this.switchLynxMission(lx.slot + 1); return; }
+        if (y < 28) { lx.showHud = !lx.showHud; return; }
+        lx.ai.pokeRoll = x >= W / 2 ? 1 : -1;
+        lx.ai.missileCd = 0;
+      }
       const geo = layout(api && api.view && api.view.bottom, this.s.poseBounds);
       const pl = aircraft(this.s.world.time, geo, this.s.world.seed);
       const tx = clamp((x - 100) / 50, -1.4, 1.4);
@@ -813,7 +1188,7 @@
     },
   };
 
-  const logic = { W, H, STEP, CYCLE, HIT, SHOT, EXPLOSION, LIFE, MISSIONS, layout, aircraft, cameraAt, enemyAt, shotAt, makeWorld, stepWorld, terrainAt, terrainAtDistance, projectGround, groundFeatures, cloudCeiling, cloudFeatures, paintBackdrop, readAtlas, readPoseGrid, readEnemyPoseGrid, readCloudPoseGrid, enemyPose, poseEnvelope, aircraftLayers, rung, scene };
+  const logic = { W, H, STEP, CYCLE, HIT, SHOT, EXPLOSION, LIFE, MISSIONS, layout, aircraft, cameraAt, enemyAt, shotAt, makeWorld, stepWorld, terrainAt, terrainAtDistance, projectGround, groundFeatures, cloudCeiling, cloudFeatures, paintBackdrop, readAtlas, readPoseGrid, readEnemyPoseGrid, readCloudPoseGrid, enemyPose, poseEnvelope, aircraftLayers, rung, createLynxPilotAi, lynxPilotStep, scene };
   if (global.TabletGames && typeof global.TabletGames.define === 'function') global.TabletGames.define('blue-lightning', scene);
   if (typeof module !== 'undefined' && module.exports) module.exports = logic;
 }(typeof window !== 'undefined' ? window : globalThis));

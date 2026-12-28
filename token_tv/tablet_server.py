@@ -86,6 +86,10 @@ GB_CART_COUNT = 5                                           # optional local DMG
 for _slot in range(GB_CART_COUNT):
     _STATIC[f'/assets/gb-cart-{_slot}.gb'] = (f'@gb-cart-{_slot}.gb', 'application/octet-stream')
     _STATIC[f'/assets/gb-cart-{_slot}.state'] = (f'@gb-cart-{_slot}.state', 'application/octet-stream')
+LYNX_STATE_COUNT = 4                                        # optional local Atari Lynx ROM & pre-booted mission states for blue-lightning
+_STATIC['/assets/lynx-blue-lightning.lnx'] = ('@lynx-blue-lightning.lnx', 'application/octet-stream')
+for _slot in range(LYNX_STATE_COUNT):
+    _STATIC[f'/assets/lynx-blue-lightning-{_slot}.state'] = (f'@lynx-blue-lightning-{_slot}.state', 'application/octet-stream')
 _PUBLIC = {'/login', '/login.js', '/access.css'}
 MANIFEST = 'scenes.json'
 LOOKS = ('crt', 'lcd', 'photo', 'plain', 'game')
