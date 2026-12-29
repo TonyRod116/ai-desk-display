@@ -49,13 +49,16 @@ test('Blue Lightning Lynx ace pilot AI locks onto red reticles, fires missiles, 
   assert.ok(maskRoll & btn.LEFT, 'rolls in requested direction');
 });
 
-test('Blue Lightning 160x256 vertical portrait compositor classifies all 4 biomes and extends sky and 3D terrain cleanly', () => {
-  const mkFb = (r, g, b) => {
+test('Blue Lightning 160x256 vertical portrait compositor continues real sky, clouds & 3D ground cleanly without invented sprites', () => {
+  const mkFb = (r, g, b, withCloud = false) => {
     const fb = new Uint8Array(160 * 102 * 4);
     for (let y = 0; y < 102; y++) for (let x = 0; x < 160; x++) {
       const o = (y * 160 + x) * 4;
-      if (y >= 11 && y < 56) { fb[o] = 0; fb[o + 1] = 187; fb[o + 2] = 255; fb[o + 3] = 255; }
-      else if (y >= 56) { fb[o] = r; fb[o + 1] = g; fb[o + 2] = b; fb[o + 3] = 255; }
+      if (y >= 11 && y < 57) { fb[o] = 0; fb[o + 1] = 187; fb[o + 2] = 255; fb[o + 3] = 255; }
+      else if (y >= 57) { fb[o] = r; fb[o + 1] = g; fb[o + 2] = b; fb[o + 3] = 255; }
+      if (withCloud && y >= 11 && y <= 24 && x >= 40 && x <= 100) {
+        fb[o] = 255; fb[o + 1] = 255; fb[o + 2] = 255; fb[o + 3] = 255;
+      }
     }
     return fb;
   };
@@ -64,14 +67,41 @@ test('Blue Lightning 160x256 vertical portrait compositor classifies all 4 biome
   assert.equal(blue.lynxClassifyBiome(mkFb(0, 153, 255)).kind, 'ocean');
   assert.equal(blue.lynxClassifyBiome(mkFb(255, 255, 255)).kind, 'snow');
 
+  // 1. Clear-sky Canyon frame: upper sky stays pure Atari Lynx blue (zero invented clouds!), lower ground continues real canyon orange!
+  const fbClear = mkFb(255, 153, 68, false);
+  const lxClear = { skyH: 72, showHud: false };
+  blue.lynxResetTapes(lxClear, fbClear);
   const out = new Uint8ClampedArray(160 * 256 * 4);
-  blue.composeLynxPortrait(out, mkFb(255, 153, 68), {
-    skyH: 74, groundDist: 12.5, groundLat: 4.0, biome: 'canyon', runway: false, showHud: false,
-  }, 3.2, true);
-  // Top zenith pixel is deep cobalt blue, bottom extended pixel is opaque desert orange!
+  blue.composeLynxPortrait(out, fbClear, lxClear);
   assert.equal(out[3], 255);
   assert.ok(out[2] > out[0] + 80, 'upper extended sky is blue');
+  let upperWhite = 0;
+  for (let y = 0; y < 72; y++) for (let x = 0; x < 160; x++) {
+    const o = (y * 160 + x) * 4;
+    if (out[o] === 255 && out[o + 1] === 255 && out[o + 2] === 255) upperWhite++;
+  }
+  assert.equal(upperWhite, 0, 'clear-sky missions must not invent fake clouds above row 11');
   const botOff = (250 * 160 + 80) * 4;
-  assert.equal(out[botOff + 3], 255);
-  assert.ok(out[botOff] > 120 && out[botOff] > out[botOff + 2], 'lower extended canyon ground is warm orange');
+  assert.equal(out[botOff], 255);
+  assert.equal(out[botOff + 1], 153);
+  assert.equal(out[botOff + 2], 68);
+
+  // 2. Cloudy Ocean frame with a dark battleship sprite on row 98: real clouds continue upward and dark ship does not smear into ocean!
+  const fbOcean = mkFb(0, 153, 255, true);
+  for (let x = 72; x <= 84; x++) {
+    const o = (98 * 160 + x) * 4;
+    fbOcean[o] = 20; fbOcean[o + 1] = 20; fbOcean[o + 2] = 30; fbOcean[o + 3] = 255;
+  }
+  const lxOcean = { skyH: 72, showHud: false };
+  blue.lynxResetTapes(lxOcean, fbOcean);
+  const outOcean = new Uint8ClampedArray(160 * 256 * 4);
+  blue.composeLynxPortrait(outOcean, fbOcean, lxOcean);
+  let oceanCloud = 0;
+  for (let y = 0; y < 72; y++) for (let x = 0; x < 160; x++) {
+    const o = (y * 160 + x) * 4;
+    if (outOcean[o] === 255 && outOcean[o + 1] === 255 && outOcean[o + 2] === 255) oceanCloud++;
+  }
+  assert.ok(oceanCloud > 100, 'real Atari Lynx cloud ribbons continue upward above row 11');
+  const oceanBot = (230 * 160 + 80) * 4;
+  assert.ok(outOcean[oceanBot + 2] > 200 && outOcean[oceanBot] < 40, 'extended ocean stays pure blue water without dark ship smear');
 });
