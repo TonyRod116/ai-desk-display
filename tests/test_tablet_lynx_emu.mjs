@@ -48,3 +48,30 @@ test('Blue Lightning Lynx ace pilot AI locks onto red reticles, fires missiles, 
   assert.ok(maskRoll & btn.OPT2, 'engages OPT2 for 360-degree barrel roll');
   assert.ok(maskRoll & btn.LEFT, 'rolls in requested direction');
 });
+
+test('Blue Lightning 160x256 vertical portrait compositor classifies all 4 biomes and extends sky and 3D terrain cleanly', () => {
+  const mkFb = (r, g, b) => {
+    const fb = new Uint8Array(160 * 102 * 4);
+    for (let y = 0; y < 102; y++) for (let x = 0; x < 160; x++) {
+      const o = (y * 160 + x) * 4;
+      if (y >= 11 && y < 56) { fb[o] = 0; fb[o + 1] = 187; fb[o + 2] = 255; fb[o + 3] = 255; }
+      else if (y >= 56) { fb[o] = r; fb[o + 1] = g; fb[o + 2] = b; fb[o + 3] = 255; }
+    }
+    return fb;
+  };
+  assert.equal(blue.lynxClassifyBiome(mkFb(68, 153, 51)).kind, 'farmland');
+  assert.equal(blue.lynxClassifyBiome(mkFb(255, 153, 68)).kind, 'canyon');
+  assert.equal(blue.lynxClassifyBiome(mkFb(0, 153, 255)).kind, 'ocean');
+  assert.equal(blue.lynxClassifyBiome(mkFb(255, 255, 255)).kind, 'snow');
+
+  const out = new Uint8ClampedArray(160 * 256 * 4);
+  blue.composeLynxPortrait(out, mkFb(255, 153, 68), {
+    skyH: 74, groundDist: 12.5, groundLat: 4.0, biome: 'canyon', runway: false, showHud: false,
+  }, 3.2, true);
+  // Top zenith pixel is deep cobalt blue, bottom extended pixel is opaque desert orange!
+  assert.equal(out[3], 255);
+  assert.ok(out[2] > out[0] + 80, 'upper extended sky is blue');
+  const botOff = (250 * 160 + 80) * 4;
+  assert.equal(out[botOff + 3], 255);
+  assert.ok(out[botOff] > 120 && out[botOff] > out[botOff + 2], 'lower extended canyon ground is warm orange');
+});

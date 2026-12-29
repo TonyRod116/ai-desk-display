@@ -620,7 +620,349 @@
     '/assets/lynx-blue-lightning-2.state',
     '/assets/lynx-blue-lightning-3.state',
   ];
-  const LYNX_MISSION_FRAMES = 42 * 90; // ~42s at 1.5x turbo speed before rotating to the next iconic mission
+  const LYNX_MISSION_FRAMES = 42 * 90; // ~42s at 1.6x turbo speed before rotating to the next iconic mission
+  const LYNX_VW = 160, LYNX_VH = 256;  // exact 5:8 portrait grid aligned 1:1 with the 160px Atari Lynx pixel columns!
+  const LYNX_CORE_SRC_Y = 11;
+  const LYNX_CORE_H = 87;              // clean rows 11..97 (trims HUD bar and bottom 3px clip border)
+  const BAYER4 = [
+    0, 8, 2, 10,
+    12, 4, 14, 6,
+    3, 11, 1, 9,
+    15, 7, 13, 5,
+  ];
+
+  // Exact 12-bit Atari Lynx RGB palettes sampled directly from bluelightning.lnx
+  const LYNX_SKY_BANDS = [
+    [0, 51, 170],   // zenith deep cobalt
+    [0, 85, 204],   // upper sky
+    [0, 119, 238],  // mid-upper sky
+    [0, 153, 255],  // lower-upper sky
+    [0, 187, 255],  // exact Lynx top sky (#00BBFF)
+    [68, 221, 255], // exact Lynx light sky (#44DDFF)
+  ];
+
+  function lynxHash2(ix, iz) {
+    let n = (Math.imul(ix | 0, 0x27d4eb2d) ^ Math.imul(iz | 0, 0x165667b1)) >>> 0;
+    n ^= n >>> 15;
+    n = Math.imul(n, 0x85ebca6b) >>> 0;
+    return ((n ^ (n >>> 13)) >>> 0);
+  }
+
+  function lynxClassifyBiome(fb) {
+    let ocean = 0, snow = 0, canyon = 0, farm = 0, tarmac = 0;
+    for (let y = 72; y <= 94; y += 3) {
+      for (let x = 2; x <= 26; x += 4) {
+        for (const xx of [x, 159 - x]) {
+          const o = (y * 160 + xx) * 4;
+          const r = fb[o], g = fb[o + 1], b = fb[o + 2];
+          if (r > 220 && g > 220 && b > 220) snow++;
+          else if (b > 170 && r < 45 && g >= 120) ocean++;
+          else if (r > 180 && g >= 70 && g <= 175 && b < 95) canyon++;
+          else if (g > 110 && g > r + 20 && g > b + 20) farm += 2;
+          else if (r > 180 && g > 125 && b < 35) farm++;
+          else if (r >= 60 && r <= 125 && g >= 60 && g <= 125 && b > r && b <= 155) tarmac++;
+        }
+      }
+    }
+    // Check runway center tarmac separately
+    let centerTarmac = 0;
+    for (let x = 56; x <= 104; x += 6) {
+      const o = (88 * 160 + x) * 4;
+      const r = fb[o], g = fb[o + 1], b = fb[o + 2];
+      if (r >= 60 && r <= 125 && Math.abs(r - g) < 20 && b > r && b <= 155) centerTarmac++;
+    }
+    let kind = 'farmland';
+    let best = farm;
+    if (canyon > best) { best = canyon; kind = 'canyon'; }
+    if (ocean > best) { best = ocean; kind = 'ocean'; }
+    if (snow > best) { best = snow; kind = 'snow'; }
+    return { kind, runway: centerTarmac >= 5 || tarmac >= 18 };
+  }
+
+  function lynxIsJetOrFx(r, g, b, x, biome) {
+    // Player F/A-18 jet (cobalt/royal/dark blue + black wings + canopy + red/yellow/white afterburner)
+    if (x >= 16 && x <= 144) {
+      // Bright yellow/red/white afterburner or explosion core
+      if (r > 220 && g > 200 && b < 110) return true;
+      if (r > 210 && g < 70 && b < 70) return true;
+      // Dark jet hull / outline / shadow (except on ocean where blue is ground)
+      if (r < 42 && g < 42 && b < 56) return true;
+      // Electric cobalt/royal blue fuselage & wings (distinct from ocean's bright cyan-blue g>=140)
+      if (b > r + 26 && b > 80 && g < 115) return true;
+      // Grey cockpit canopy / missiles
+      if (Math.abs(r - g) < 18 && Math.abs(g - b) < 28 && r > 90 && r < 210 && biome !== 'snow') return true;
+    }
+    return false;
+  }
+
+  /** Paint 160x256 vertical Atari Lynx portrait frame: seamless Bayer zenith sky + pixel clouds + real 160x87 Lynx core + 3D perspective Lynx terrain! */
+  function composeLynxPortrait(out, fb, lx, time, turbo) {
+    const skyH = Math.round(lx.skyH);
+    const horY = skyH + 46; // exact vanishing horizon of bluelightning.lnx!
+    const dist = lx.groundDist;
+    const lat = lx.groundLat;
+    const biome = lx.biome;
+    const runway = lx.runway;
+
+    const put = (x, y, r, g, b) => {
+      if (x < 0 || x >= LYNX_VW || y < 0 || y >= LYNX_VH) return;
+      const o = (y * LYNX_VW + x) * 4;
+      out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+    };
+
+    // 1. UPPER EXTENDED ATARI LYNX BAYER-DITHERED SKY (y = 0 .. skyH + 4)
+    // Seamlessly matches bluelightning.lnx row 11 (#00BBFF / #44DDFF checkerboard) at y = skyH!
+    const skyEnd = Math.min(LYNX_VH, skyH + 5);
+    for (let y = 0; y < skyEnd; y++) {
+      // Progress u = 0 at zenith -> 4.38 right at skyH (matching row 11's #44DDFF dither in #00BBFF!)
+      const u = clamp((y / Math.max(1, skyH)) * 4.38, 0, 4.48);
+      const band = Math.min(4, Math.floor(u));
+      const frac = u - band;
+      const cA = LYNX_SKY_BANDS[band];
+      const cB = LYNX_SKY_BANDS[band + 1];
+      const thresh = Math.floor(frac * 16);
+      const by = (y & 3) << 2;
+      let o = y * LYNX_VW * 4;
+      for (let x = 0; x < LYNX_VW; x++) {
+        const c = BAYER4[by | (x & 3)] < thresh ? cB : cA;
+        out[o] = c[0]; out[o + 1] = c[1]; out[o + 2] = c[2]; out[o + 3] = 255;
+        o += 4;
+      }
+    }
+
+    // Authentic Atari Lynx stepped cumulus pixel clouds (#FFFFFF top + #AAAABB shadow underside) soaring across the upper sky!
+    const drawLynxCloud = (cx, cy, halfW, halfH) => {
+      const ix = Math.round(cx), iy = Math.round(cy);
+      if (iy + halfH < 0 || iy - halfH > skyH + 8) return;
+      for (let dy = -halfH; dy <= halfH; dy++) {
+        const py = iy + dy;
+        if (py < 0 || py >= skyH + 6) continue;
+        // Classic flat-bottom, billowy domed Atari Lynx cloud silhouette
+        const norm = (dy + halfH) / Math.max(1, halfH * 2); // 0 at top -> 1 at flat base
+        const span = Math.round(halfW * (norm < 0.72 ? Math.pow(norm / 0.72, 0.55) : 1 - (norm - 0.72) * 0.45));
+        const bump = dy < 0 ? Math.round(Math.sin((ix * 0.13 + dy) * 1.4) * 2) : 0;
+        const x0 = Math.max(0, ix - span + bump);
+        const x1 = Math.min(LYNX_VW - 1, ix + span + bump);
+        const isShadow = dy >= halfH - Math.max(1, Math.floor(halfH * 0.45));
+        const isDither = dy === halfH - Math.max(1, Math.floor(halfH * 0.45)) - 1;
+        for (let px = x0; px <= x1; px++) {
+          const shaded = isShadow || (isDither && ((px + py) & 1) === 0);
+          put(px, py, shaded ? 170 : 255, shaded ? 170 : 255, shaded ? 187 : 255);
+        }
+      }
+    };
+
+    const cloudSpeed = turbo ? 1.55 : 1.0;
+    for (let i = 0; i < 9; i++) {
+      // Clouds emerge near upper horizon & sweep outward/upward in 3D perspective just like Blue Lightning!
+      const prog = ((time * 0.24 * cloudSpeed + i / 9) % 1);
+      const depth = prog * prog; // accelerates as cloud passes overhead!
+      const side = ((i * 5) % 7) - 3; // -3..+3 distributed lanes
+      const cx = 80 + side * (16 + depth * 34) - lat * (0.45 + depth * 0.9);
+      const wrappedX = ((cx % (LYNX_VW + 64)) + (LYNX_VW + 64)) % (LYNX_VW + 64) - 32;
+      const cy = skyH + 3 - depth * (skyH + 14);
+      const hw = Math.round(6 + depth * 18);
+      const hh = Math.round(2 + depth * 5);
+      drawLynxCloud(wrappedX, cy, hw, hh);
+    }
+
+    // 2. LOWER 3D PERSPECTIVE ATARI LYNX TERRAIN ENGINE (y = skyH + 74 .. 255)
+    // Shares the EXACT 160px grid, EXACT vanishing horizon, EXACT 12-bit Lynx palette & 1:1 lateral bank!
+    const gStart = Math.max(horY + 12, skyH + LYNX_CORE_H - 13);
+    for (let y = gStart; y < LYNX_VH; y++) {
+      const dy = Math.max(1, y - horY);
+      const z = 190 / dy; // 3D depth toward vanishing point
+      const wz = z + dist;
+      const iz = Math.floor(wz);
+      const fz = wz - iz;
+      const by = (y & 3) << 2;
+      const scaleX = z * 0.115;
+      const near = clamp((y - gStart) / Math.max(1, LYNX_VH - gStart), 0, 1);
+      let o = y * LYNX_VW * 4;
+
+      // Runway half-width in screen pixels when taking off on tarmac
+      const runwayHalf = runway ? Math.round(dy * 0.78) : 0;
+
+      for (let x = 0; x < LYNX_VW; x++) {
+        const dx = x - 80;
+        const wx = dx * scaleX + lat * 0.22;
+        const ix = Math.floor(wx);
+        let r = 68, g = 153, b = 51;
+
+        if (runway && Math.abs(dx) < runwayHalf) {
+          const edge = Math.abs(dx) > runwayHalf - 3;
+          const stripe = Math.abs(dx) < Math.max(1, Math.round(dy * 0.035)) && ((iz & 3) < 2);
+          if (stripe) { r = 255; g = 255; b = 255; }
+          else if (edge) { r = 34; g = 34; b = 51; }
+          else { r = 85; g = 85; b = 119; }
+        } else if (biome === 'canyon') {
+          // Exact 4-color Atari Lynx stippled desert sand (#FF9944 / #DD6600 / #CC6600 / #884400) with crisp 3D grain
+          const h1 = lynxHash2(Math.floor(wx * 2.6), Math.floor(wz * 5.2)) & 15;
+          const h2 = lynxHash2(Math.floor(wx * 1.1), Math.floor(wz * 2.4)) & 7;
+          const dune = Math.sin(wx * 0.8 + wz * 1.1) * 0.5 + 0.5;
+          if (h1 < 2 && h2 === 0) { r = 136; g = 68; b = 0; }
+          else if (h1 < (dune > 0.5 ? 6 : 9)) { r = 221; g = 102; b = 0; }
+          else if (h1 === 15 && dune > 0.7) { r = 238; g = 221; b = 85; }
+          else { r = 255; g = 153; b = 68; }
+        } else if (biome === 'ocean') {
+          // Exact 4-color Atari Lynx sparkling sapphire waves (#0099FF / #00BBFF / #44DDFF / #FFFFFF)
+          const wave = Math.sin(wz * 4.4 + Math.sin(wx * 0.9) * 1.2) * 0.5 + 0.5;
+          const h = lynxHash2(Math.floor(wx * 2.4), Math.floor(wz * 5.0)) & 15;
+          if (wave > 0.86 && h > 11) { r = 255; g = 255; b = 255; }
+          else if (wave > 0.62 || h > 12) { r = 68; g = 221; b = 255; }
+          else if (wave > 0.30 || h > 6) { r = 0; g = 187; b = 255; }
+          else { r = 0; g = 153; b = 255; }
+        } else if (biome === 'snow') {
+          // Exact Atari Lynx arctic glacier snowfield + icy cyan drifts (#FFFFFF / #44DDFF / #00BBFF / #AAAABB)
+          // Near-foreground transitions subtly into glacial blue-slate shadow via Bayer dither so the white clock stays crisp!
+          const drift = Math.sin(wx * 0.7 + wz * 1.6) * 0.5 + 0.5;
+          const h = lynxHash2(Math.floor(wx * 2.0), Math.floor(wz * 4.0)) & 15;
+          const shadeT = near > 0.30 ? Math.floor(((near - 0.30) / 0.70) * 14) : 0;
+          const bayer = BAYER4[by | (x & 3)];
+          if ((h === 0 && drift < 0.45) || (near > 0.52 && bayer < Math.floor((near - 0.52) * 18))) { r = 0; g = 187; b = 255; }
+          else if ((h < 3 && drift < 0.58) || (shadeT > 0 && bayer < shadeT)) { r = 68; g = 221; b = 255; }
+          else if (h === 4 && drift < 0.5) { r = 170; g = 170; b = 187; }
+          else { r = 255; g = 255; b = 255; }
+        } else {
+          // Exact Atari Lynx Farmland: emerald grass + golden harvest plots + grey roads + blue creek!
+          const roadBand = ((iz % 18) + 18) % 18;
+          const creekBand = ((iz % 29) + 29) % 29;
+          if (roadBand === 7) {
+            r = fz < 0.18 || fz > 0.82 ? 170 : 85;
+            g = fz < 0.18 || fz > 0.82 ? 170 : 85;
+            b = fz < 0.18 || fz > 0.82 ? 187 : 119;
+          } else if (creekBand === 14) {
+            if (fz < 0.22 || fz > 0.78) { r = 221; g = 153; b = 0; }
+            else { r = 0; g = 187; b = 255; }
+          } else {
+            const patch = lynxHash2(Math.floor(wx * 0.32), Math.floor(wz * 0.32)) & 7;
+            const speck = lynxHash2(Math.floor(wx * 2.4), Math.floor(wz * 2.4)) & 7;
+            if (patch < 2) {
+              // Golden harvest plot
+              if (speck === 0) { r = 204; g = 102; b = 0; }
+              else { r = 221; g = 153; b = 0; }
+            } else if (patch === 2) {
+              // Rich ochre farmland
+              r = speck < 3 ? 221 : 204; g = speck < 3 ? 153 : 102; b = 0;
+            } else {
+              // Lush Atari Lynx emerald & forest meadow
+              const dark = (patch & 1) === 0 ? (speck < 2) : (speck < 4);
+              if (dark && BAYER4[by | (x & 3)] < 10) { r = 34; g = 85; b = 34; }
+              else { r = 68; g = 153; b = 51; }
+            }
+          }
+        }
+
+        out[o] = r; out[o + 1] = g; out[o + 2] = b; out[o + 3] = 255;
+        o += 4;
+      }
+    }
+
+    // 3D Passing Ground Props in the lower extended terrain (pine trees / red canyon boulders / naval wakes / snow rocks)
+    // Strictly placed below the real Lynx core (py >= skyH + LYNX_CORE_H + 4) so they rush past beneath the jet!
+    if (!runway) {
+      const zMin = Math.floor(dist) + 1;
+      const zMax = zMin + 9;
+      for (let zi = zMax; zi >= zMin; zi--) {
+        const z = zi - dist;
+        if (z <= 0.45) continue;
+        const py = Math.round(horY + 190 / z);
+        if (py < skyH + LYNX_CORE_H + 3 || py >= LYNX_VH + 14) continue;
+        const propScale = clamp(2.4 / z, 0.5, 3.2);
+        for (const side of [-1, 1]) {
+          const h = lynxHash2(zi, side > 0 ? 91 : 37);
+          if ((h & 3) > 1) continue;
+          const lane = side * (1.8 + ((h >> 3) & 7) * 0.65);
+          const px = Math.round(80 + (lane - lat * 0.22) / (z * 0.085));
+          if (px < -16 || px >= LYNX_VW + 16) continue;
+          if (biome === 'farmland') {
+            // Classic Blue Lightning Atari Lynx pixel pine tree!
+            const th = Math.max(4, Math.round(7 * propScale));
+            const tw = Math.max(2, Math.round(3 * propScale));
+            for (let ty = 0; ty < th; ty++) {
+              const span = Math.max(1, Math.round((ty / th) * tw));
+              for (let tx = -span; tx <= span; tx++) {
+                const dark = tx > 0 || ((tx + ty) & 1) === 0;
+                put(px + tx, py - th + ty, dark ? 34 : 68, dark ? 85 : 153, dark ? 34 : 51);
+              }
+            }
+            put(px, py, 34, 34, 51);
+          } else if (biome === 'canyon') {
+            // Desert sandstone outcrop / rocky mesa spur
+            const rh = Math.max(3, Math.round(4 * propScale));
+            const rw = Math.max(3, Math.round(6 * propScale));
+            for (let ry = 0; ry < rh; ry++) {
+              const span = Math.round(rw * (0.55 + 0.45 * (ry / rh)));
+              for (let rx = -span; rx <= span; rx++) {
+                const lit = ry === 0 && rx < 0;
+                put(px + rx, py - rh + ry, lit ? 238 : rx > 0 ? 136 : 204, lit ? 221 : rx > 0 ? 68 : 102, lit ? 85 : 0);
+              }
+            }
+          } else if (biome === 'ocean') {
+            // White ocean wake streak
+            const ww = Math.max(4, Math.round(8 * propScale));
+            for (let wx = -ww; wx <= ww; wx++) {
+              put(px + wx, py, (wx & 1) ? 255 : 68, (wx & 1) ? 255 : 221, 255);
+            }
+          } else if (biome === 'snow') {
+            // Blue-white ice hummock
+            const ih = Math.max(2, Math.round(3.5 * propScale));
+            const iw = Math.max(3, Math.round(5 * propScale));
+            for (let iy = 0; iy < ih; iy++) {
+              const span = Math.round(iw * (0.5 + 0.5 * (iy / ih)));
+              for (let ix = -span; ix <= span; ix++) {
+                const ice = ix > 0;
+                put(px + ix, py - ih + iy, ice ? 68 : 255, ice ? 221 : 255, 255);
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // 3. COMPOSITE THE REAL 160x87 ATARI LYNX HARDWARE CORE ONTO THE EXACT SAME 160px GRID!
+    // Top 4 rows: blend pure sky seamlessly into upper Bayer sky (leaving clouds, jets & bonus text 100% crisp!).
+    // Bottom 9 rows: smart jet-preserving Bayer stitch into extended 3D ground (player jet stays 100% razor-sharp!).
+    for (let ry = 0; ry < LYNX_CORE_H; ry++) {
+      const sy = LYNX_CORE_SRC_Y + ry;
+      const dy = skyH + ry;
+      if (dy < 0 || dy >= LYNX_VH) continue;
+      const by = (dy & 3) << 2;
+      const inTopSeam = ry < 4;
+      const inBotSeam = ry >= LYNX_CORE_H - 9;
+      const botKeepThresh = inBotSeam ? Math.round(((LYNX_CORE_H - ry) / 10) * 16) : 16;
+      const topKeepThresh = inTopSeam ? Math.round(((ry + 1) / 5) * 16) : 16;
+
+      let sOff = sy * 160 * 4;
+      let dOff = dy * LYNX_VW * 4;
+      for (let x = 0; x < 160; x++) {
+        const r = fb[sOff], g = fb[sOff + 1], b = fb[sOff + 2];
+        let copy = true;
+        if (inTopSeam) {
+          const isPlainSky = (r === 0 && g === 187 && b === 255) || (r === 68 && g === 221 && b === 255);
+          if (isPlainSky && BAYER4[by | (x & 3)] >= topKeepThresh) copy = false;
+        } else if (inBotSeam) {
+          if (!lynxIsJetOrFx(r, g, b, x, biome) && BAYER4[by | (x & 3)] >= botKeepThresh) {
+            copy = false;
+          }
+        }
+        if (copy) {
+          out[dOff] = r; out[dOff + 1] = g; out[dOff + 2] = b; out[dOff + 3] = 255;
+        }
+        sOff += 4;
+        dOff += 4;
+      }
+    }
+
+    // 4. OPTIONAL CLASSIC 1989 ATARI LYNX TOP HUD BAR (when toggled via top-strip tap)
+    if (lx.showHud) {
+      for (let y = 0; y < 11; y++) {
+        const sOff = y * 160 * 4;
+        const dOff = y * LYNX_VW * 4;
+        for (let i = 0; i < 160 * 4; i++) out[dOff + i] = fb[sOff + i];
+      }
+    }
+  }
 
   function createLynxPilotAi() {
     return {
@@ -693,8 +1035,9 @@
       const cx = foeX / foeN, cy = foeY / foeN;
       if (cx < 70) mask |= btn.LEFT;
       else if (cx > 90) mask |= btn.RIGHT;
-      if (cy < 32) mask |= btn.DOWN;
-      else if (cy > 48) mask |= btn.UP;
+      // Pull up (DOWN) to clear mesas/glaciers; only brief gentle dips (UP) so the jet never dives into terrain!
+      if (cy < 36) mask |= btn.DOWN;
+      else if (cy > 52 && (ai.tick & 7) < 2) mask |= btn.UP;
       if ((ai.tick % 6) < 4) mask |= btn.A;
       if (Math.abs(cx - 80) < 26 && ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 38; }
     } else {
@@ -703,13 +1046,12 @@
         ai.steerTimer = 18 + ((ai.tick * 13) % 24);
       }
       if (ai.pitchTimer === 0) {
-        ai.pitchDir = ((ai.tick * 5) % 3) - 1;
-        ai.pitchTimer = 26 + ((ai.tick * 11) % 26);
+        ai.pitchDir = (ai.tick % 5) < 3 ? 1 : 0; // gentle climb or level flight (never blind dive into mountains!)
+        ai.pitchTimer = 22 + ((ai.tick * 11) % 24);
       }
       if (ai.steerDir < 0) mask |= btn.LEFT;
       else if (ai.steerDir > 0) mask |= btn.RIGHT;
-      if (ai.pitchDir < 0) mask |= btn.UP;
-      else if (ai.pitchDir > 0) mask |= btn.DOWN;
+      if (ai.pitchDir > 0 && (ai.tick % 4) < 2) mask |= btn.DOWN;
       if ((ai.tick % 9) < 5) mask |= btn.A;
       if ((ai.tick % 68) === 0 && ai.missileCd === 0) { mask |= btn.B; ai.missileCd = 34; }
     }
@@ -756,16 +1098,18 @@
         active: false, loading: true, emu: null, states: [], slot: 0,
         ai: createLynxPilotAi(), acc: 0, missionFrames: 0, deadFrames: 0,
         fade: 0, fadeDir: 0, pendingSlot: -1, showHud: false,
-        fbCanvas: null, fbCtx: null, fbImg: null,
+        skyH: 62, groundDist: 0, groundLat: 0, lastMask: 0,
+        biome: 'farmland', biomeHold: 0, runway: false,
+        vCanvas: null, vCtx: null, vImg: null,
       };
       this.s.lynx = lx;
       if (typeof document !== 'undefined') {
         const c = document.createElement('canvas');
-        c.width = 160; c.height = 102;
+        c.width = LYNX_VW; c.height = LYNX_VH;
         const x = c.getContext('2d');
         if (x && typeof x.createImageData === 'function') {
           x.imageSmoothingEnabled = false;
-          lx.fbCanvas = c; lx.fbCtx = x; lx.fbImg = x.createImageData(160, 102);
+          lx.vCanvas = c; lx.vCtx = x; lx.vImg = x.createImageData(LYNX_VW, LYNX_VH);
         }
       }
       Promise.all([
@@ -784,6 +1128,8 @@
           lx.slot = 0;
           emu.loadState(valid[0]);
           lx.ai = createLynxPilotAi();
+          const b = lynxClassifyBiome(emu.fb);
+          lx.biome = b.kind; lx.runway = b.runway;
           lx.active = true;
         } catch (_) {
           lx.active = false;
@@ -811,7 +1157,7 @@
         const btn = global.LynxEmu.Button;
         const stepDt = finite(dt) ? Math.min(dt, 0.1) : STEP;
         if (lx.fadeDir !== 0) {
-          lx.fade = clamp(lx.fade + lx.fadeDir * stepDt * 3.8, 0, 1);
+          lx.fade = clamp(lx.fade + lx.fadeDir * stepDt * 4.4, 0, 1);
           if (lx.fadeDir > 0 && lx.fade >= 1) {
             if (lx.pendingSlot >= 0 && lx.states[lx.pendingSlot]) {
               lx.slot = lx.pendingSlot;
@@ -819,6 +1165,8 @@
               lx.ai = createLynxPilotAi();
               lx.missionFrames = 0;
               lx.deadFrames = 0;
+              const b = lynxClassifyBiome(emu.fb);
+              lx.biome = b.kind; lx.runway = b.runway; lx.biomeHold = 0;
             }
             lx.pendingSlot = -1;
             lx.fadeDir = -1;
@@ -837,6 +1185,7 @@
           lx.acc -= 1;
           ran++;
           const mask = lynxPilotStep(emu, lx.ai, btn, overdrive);
+          lx.lastMask = mask;
           emu.setButtons(mask);
           emu.stepFrame(true);
           lx.missionFrames++;
@@ -846,132 +1195,57 @@
             this.switchLynxMission(lx.slot + 1);
           }
         }
+
+        // Couple extended 3D vertical world speed, lateral bank & live biome 1:1 with the real Lynx jet!
+        lx.groundDist += stepDt * (overdrive ? 28 : 19);
+        const steer = (lx.lastMask & btn.RIGHT) ? 1 : (lx.lastMask & btn.LEFT) ? -1 : 0;
+        lx.groundLat += steer * stepDt * (overdrive ? 26 : 18);
+
+        if ((lx.missionFrames & 7) === 0) {
+          const det = lynxClassifyBiome(emu.fb);
+          lx.runway = det.runway;
+          if (det.kind === lx.biome) lx.biomeHold = 0;
+          else if (++lx.biomeHold >= 3) { lx.biome = det.kind; lx.biomeHold = 0; }
+        }
+
+        // Smoothly position the real Lynx horizon band for Dock Mode vs Picture Mode inside 160x256
+        const vb = (api && api.view && finite(api.view.bottom)) ? clamp(api.view.bottom, 110, H) : H;
+        const vbV = Math.round((vb / H) * LYNX_VH);
+        const wantSkyH = vbV < 185 ? clamp(vbV - LYNX_CORE_H - 3, 28, 66) : 74;
+        lx.skyH += (wantSkyH - lx.skyH) * 0.22;
       }
     },
     drawLynx(api, g) {
       const s = this.s, lx = s && s.lynx;
-      if (!lx || !lx.active || !lx.emu || !lx.fbCanvas || !lx.fbCtx || !lx.fbImg) return false;
-      const fb = lx.emu.fb;
-      lx.fbImg.data.set(fb);
-      lx.fbCtx.putImageData(lx.fbImg, 0, 0);
-      g.imageSmoothingEnabled = false;
-
+      if (!lx || !lx.active || !lx.emu || !lx.vCanvas || !lx.vCtx || !lx.vImg) return false;
       const world = s.world;
       const vb = (api && api.view && finite(api.view.bottom)) ? clamp(api.view.bottom, 110, H) : H;
-      const srcY = lx.showHud ? 0 : 11;
-      const srcH = lx.showHud ? 102 : 89;
-      // Full-bleed 200px width preserving crisp Lynx aspect (1.25x width, clean 1.26..1.42x vertical)
-      const viewH = lx.showHud ? 128 : (vb < 220 ? Math.min(120, Math.max(96, Math.round(vb * 0.66))) : 142);
-      const viewY = vb < 220
-        ? clamp(Math.round(vb - viewH - 4), 24, H - viewH)
-        : clamp(Math.round((vb - viewH) * 0.44), 38, H - viewH - 20);
-
-      // 1. Seamless upper sky extension sampled from far-left/far-right Lynx sky margins (immune to center bonus text!)
-      const sampleRowAvg = (rowY, xs) => {
-        let r = 0, gr = 0, b = 0, n = 0;
-        for (const sx of xs) {
-          const off = (rowY * 160 + sx) * 4;
-          const pr = fb[off], pg = fb[off + 1], pb = fb[off + 2];
-          if (pr + pg + pb > 40) { r += pr; gr += pg; b += pb; n++; }
-        }
-        return n ? [Math.round(r / n), Math.round(gr / n), Math.round(b / n)] : [56, 188, 248];
-      };
-      const skyEdge = sampleRowAvg(13, [2, 6, 12, 148, 154, 158]);
-      const skyMid = sampleRowAvg(22, [2, 6, 12, 148, 154, 158]);
-      const skyGrad = g.createLinearGradient(0, 0, 0, viewY + 6);
-      skyGrad.addColorStop(0, `rgb(${Math.max(0, skyEdge[0] - 26)},${Math.max(0, skyEdge[1] - 40)},${Math.min(255, skyEdge[2] + 8)})`);
-      skyGrad.addColorStop(0.75, `rgb(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]})`);
-      skyGrad.addColorStop(1, `rgb(${skyMid[0]},${skyMid[1]},${skyMid[2]})`);
-      g.fillStyle = skyGrad;
-      g.fillRect(0, 0, W, viewY + 6);
-
-      // High-altitude drifting clouds in the upper sky extension
-      if (viewY > 18) {
-        g.fillStyle = 'rgba(242, 250, 255, 0.72)';
-        for (let i = 0; i < 5; i++) {
-          const cx = Math.round(((i * 53 + world.time * (22 + i * 5)) % (W + 44)) - 22);
-          const cy = Math.round(6 + (i % 3) * Math.max(6, (viewY - 14) / 3));
-          const cw = 16 + (i % 3) * 8;
-          g.fillRect(cx, cy + 2, cw, 3);
-          g.fillRect(cx + 3, cy, cw - 6, 3);
-        }
-      }
-
-      // 2. Seamless lower perspective ground rush sampled live from outer Lynx terrain margins (NEVER stretches/repeats trees or jet!)
-      const botStart = viewY + viewH;
-      if (botStart < H) {
-        const botH = H - botStart;
-        const gA = sampleRowAvg(84, [3, 9, 15, 145, 151, 157]);
-        const gB = sampleRowAvg(94, [3, 9, 15, 145, 151, 157]);
-        const gDark = [Math.max(0, Math.round(gB[0] * 0.72)), Math.max(0, Math.round(gB[1] * 0.72)), Math.max(0, Math.round(gB[2] * 0.72))];
-        const gMid = [Math.round((gA[0] + gB[0]) * 0.5), Math.round((gA[1] + gB[1]) * 0.5), Math.round((gA[2] + gB[2]) * 0.5)];
-        const gLit = [Math.min(255, Math.round(gA[0] * 1.12)), Math.min(255, Math.round(gA[1] * 1.12)), Math.min(255, Math.round(gA[2] * 1.12))];
-
-        // Base perspective ground gradient matching live biome (Farmland / Red Canyon / Ocean / Snow)
-        const baseGrad = g.createLinearGradient(0, botStart, 0, H);
-        baseGrad.addColorStop(0, `rgb(${gMid[0]},${gMid[1]},${gMid[2]})`);
-        baseGrad.addColorStop(1, `rgb(${gDark[0]},${gDark[1]},${gDark[2]})`);
-        g.fillStyle = baseGrad;
-        g.fillRect(0, botStart, W, botH);
-
-        // Crisp high-speed horizontal perspective terrain strips rushing toward viewer (zero vertical stretch!)
-        const speedScale = world.boost > 0 ? 15.5 : 10.5;
-        const phase = (world.time * speedScale) % 1;
-        for (let row = 0; row < 12; row++) {
-          const u0 = (row + phase) / 12;
-          const u1 = (row + 0.55 + phase) / 12;
-          const y0 = botStart + Math.floor(u0 * u0 * botH);
-          const y1 = botStart + Math.ceil(Math.min(1, u1 * u1) * botH);
-          const hBand = Math.max(1, y1 - y0);
-          if (y0 >= H) continue;
-          const col = (row & 1) ? gLit : gDark;
-          g.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(0.22 + u0 * 0.18).toFixed(2)})`;
-          g.fillRect(0, y0, W, hBand);
-          // Subtle lateral passing ground texture dashes in perspective
-          const segW = Math.max(8, Math.round(12 + u0 * 32));
-          const shift = Math.round(((row * 37 + Math.floor(world.time * speedScale)) % segW));
-          g.fillStyle = `rgba(${gA[0]},${gA[1]},${gA[2]},0.22)`;
-          for (let px = -shift; px < W; px += segW * 2) {
-            g.fillRect(px, y0, segW, Math.max(1, hBand >> 1));
-          }
-        }
-        // Subtle vignette darkening behind the translucent glass dock at bottom
-        const gGrad = g.createLinearGradient(0, botStart, 0, H);
-        gGrad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        gGrad.addColorStop(1, 'rgba(4, 10, 22, 0.42)');
-        g.fillStyle = gGrad;
-        g.fillRect(0, botStart, W, botH);
-      }
-
-      // 3. Draw the crisp REAL Atari Lynx 3D Suzy engine frame!
-      g.save();
-      if (s.rollFx > 0 && typeof g.rotate === 'function') {
-        g.translate(W / 2, viewY + viewH / 2);
-        g.rotate(Math.sin((s.rollFx / 0.75) * Math.PI * 2) * 0.08);
-        g.translate(-W / 2, -(viewY + viewH / 2));
-      }
-      g.drawImage(lx.fbCanvas, 0, srcY, 160, srcH, 0, viewY, W, viewH);
-      g.restore();
-
-      // Feather top 6px seam between extended sky and Lynx dithered sky
-      if (!lx.showHud) {
-        const seam = g.createLinearGradient(0, viewY - 3, 0, viewY + 8);
-        seam.addColorStop(0, `rgba(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]},0.85)`);
-        seam.addColorStop(1, `rgba(${skyEdge[0]},${skyEdge[1]},${skyEdge[2]},0)`);
-        g.fillStyle = seam;
-        g.fillRect(0, Math.max(0, viewY - 3), W, 11);
-      }
-
-      // 4. Preserve ALL our cool atmospheric, Mach speed & interactive missile effects!
-      const horizonY = viewY + Math.round(viewH * (lx.showHud ? 0.64 : 0.59));
-      g.fillStyle = 'rgba(204, 236, 255, 0.14)';
-      g.fillRect(0, Math.max(0, horizonY - 2), W, 4);
-
       const mood = api && typeof api.mood === 'function' ? api.mood() : null;
       const turbo = world.boost > 0 || (mood && mood.pcHeat > 0.38);
-      // Blistering Mach speed lines along screen edges (always active at cruise, intense on Mach-2 Boost!)
+
+      // Compose the unified 160x256 vertical Atari Lynx portrait frame (exact 1:1 pixel grid top-to-bottom!)
+      composeLynxPortrait(lx.vImg.data, lx.emu.fb, lx, world.time, turbo);
+      lx.vCtx.putImageData(lx.vImg, 0, 0);
+      g.imageSmoothingEnabled = false;
+
+      // Single crisp full-bleed blit onto 200x320 portrait stage (with optional subtle roll impulse on tap)
+      g.save();
+      if (s.rollFx > 0 && typeof g.rotate === 'function') {
+        g.translate(W / 2, H / 2);
+        g.rotate(Math.sin((s.rollFx / 0.75) * Math.PI * 2) * 0.055);
+        g.translate(-W / 2, -H / 2);
+      }
+      g.drawImage(lx.vCanvas, 0, 0, LYNX_VW, LYNX_VH, 0, 0, W, H);
+      g.restore();
+
+      // Subtle atmospheric horizon glow at exact live Lynx horizon
+      const horizonY = Math.round(((lx.skyH + 46) / LYNX_VH) * H);
+      g.fillStyle = 'rgba(204, 236, 255, 0.12)';
+      g.fillRect(0, Math.max(0, horizonY - 2), W, 4);
+
+      // Blistering peripheral Mach speed lines (crisp at 1.6x cruise, intense at 2.2x Mach-2 Overdrive!)
       const lineCount = turbo ? 10 : 5;
-      g.fillStyle = turbo ? 'rgba(200, 244, 255, 0.46)' : 'rgba(200, 240, 255, 0.22)';
+      g.fillStyle = turbo ? 'rgba(200, 244, 255, 0.44)' : 'rgba(200, 240, 255, 0.20)';
       for (let k = 0; k < lineCount; k++) {
         const sp = ((world.time * (turbo ? 11 : 6.5) + k * 0.13) % 1);
         const mx = (k & 1) ? W - 2 - Math.round((1 - sp) * (turbo ? 24 : 14)) : Math.round((1 - sp) * (turbo ? 24 : 14));
@@ -979,12 +1253,12 @@
         g.fillRect(mx, my, 2, turbo ? 14 : 8);
       }
 
-      // Interactive Twin Homing Missiles + mid-air explosion overlay on user tap!
+      // Interactive Twin Homing Missiles + mid-air detonation on tap!
       if (s.missiles && s.missiles.length) {
         for (const m of s.missiles) {
           const u = clamp(m.age / 0.75, 0, 1);
           const tx = 100 + m.tx * 42;
-          const ty = Math.max(viewY + 12, horizonY - 6);
+          const ty = Math.max(26, horizonY - 8);
           if (m.age < 0.75) {
             const mx = Math.round(lerp(m.sx, tx, u));
             const my = Math.round(lerp(m.sy, ty, u));
@@ -1188,7 +1462,7 @@
     },
   };
 
-  const logic = { W, H, STEP, CYCLE, HIT, SHOT, EXPLOSION, LIFE, MISSIONS, layout, aircraft, cameraAt, enemyAt, shotAt, makeWorld, stepWorld, terrainAt, terrainAtDistance, projectGround, groundFeatures, cloudCeiling, cloudFeatures, paintBackdrop, readAtlas, readPoseGrid, readEnemyPoseGrid, readCloudPoseGrid, enemyPose, poseEnvelope, aircraftLayers, rung, createLynxPilotAi, lynxPilotStep, scene };
+  const logic = { W, H, STEP, CYCLE, HIT, SHOT, EXPLOSION, LIFE, MISSIONS, layout, aircraft, cameraAt, enemyAt, shotAt, makeWorld, stepWorld, terrainAt, terrainAtDistance, projectGround, groundFeatures, cloudCeiling, cloudFeatures, paintBackdrop, readAtlas, readPoseGrid, readEnemyPoseGrid, readCloudPoseGrid, enemyPose, poseEnvelope, aircraftLayers, rung, createLynxPilotAi, lynxPilotStep, lynxClassifyBiome, composeLynxPortrait, scene };
   if (global.TabletGames && typeof global.TabletGames.define === 'function') global.TabletGames.define('blue-lightning', scene);
   if (typeof module !== 'undefined' && module.exports) module.exports = logic;
 }(typeof window !== 'undefined' ? window : globalThis));
