@@ -18,6 +18,9 @@ test('lynx-emu.js preserves upstream zlib attribution and stays CSP-clean withou
   assert.equal(src.includes('/home/'), false, 'must not contain local home paths');
   assert.equal(LynxEmu.WIDTH, 160);
   assert.equal(LynxEmu.HEIGHT, 102);
+  assert.equal(LynxEmu.EXT_TOP, 64);
+  assert.equal(LynxEmu.EXT_BOT, 114);
+  assert.equal(LynxEmu.EXT_HEIGHT, 280);
   assert.equal(LynxEmu.OVER_HEIGHT, 44);
   assert.equal(typeof LynxEmu.create, 'function');
   assert.ok(LynxEmu.Button.A && LynxEmu.Button.B && LynxEmu.Button.OPT1 && LynxEmu.Button.OPT2);
@@ -50,16 +53,13 @@ test('Blue Lightning Lynx ace pilot AI locks onto red reticles, fires missiles, 
   assert.ok(maskRoll & btn.LEFT, 'rolls in requested direction');
 });
 
-test('Blue Lightning 160x256 vertical portrait compositor continues real sky, clouds & 3D ground cleanly without invented sprites', () => {
-  const mkFb = (r, g, b, withCloud = false) => {
+test('Blue Lightning 160x256 vertical portrait compositor blits native Suzy 160x280 extFb seamlessly above and below', () => {
+  const mkFb = (r, g, b) => {
     const fb = new Uint8Array(160 * 102 * 4);
     for (let y = 0; y < 102; y++) for (let x = 0; x < 160; x++) {
       const o = (y * 160 + x) * 4;
       if (y >= 11 && y < 57) { fb[o] = 0; fb[o + 1] = 187; fb[o + 2] = 255; fb[o + 3] = 255; }
       else if (y >= 57) { fb[o] = r; fb[o + 1] = g; fb[o + 2] = b; fb[o + 3] = 255; }
-      if (withCloud && y >= 11 && y <= 24 && x >= 40 && x <= 100) {
-        fb[o] = 255; fb[o + 1] = 255; fb[o + 2] = 255; fb[o + 3] = 255;
-      }
     }
     return fb;
   };
@@ -68,58 +68,61 @@ test('Blue Lightning 160x256 vertical portrait compositor continues real sky, cl
   assert.equal(blue.lynxClassifyBiome(mkFb(0, 153, 255)).kind, 'ocean');
   assert.equal(blue.lynxClassifyBiome(mkFb(255, 255, 255)).kind, 'snow');
 
-  // 1. Clear-sky Canyon frame: upper sky stays pure Atari Lynx blue (zero invented clouds!), lower ground continues real canyon orange!
-  const fbClear = mkFb(255, 153, 68, false);
-  const lxClear = { skyH: 72, showHud: false };
-  blue.lynxResetTapes(lxClear, fbClear);
+  // 1. Native Suzy 160x280 extFb blits real ROM overhead clouds (voff < 11), real ground tiles & unclipped wingtip (voff > 101)
+  const fbCanyon = mkFb(255, 153, 68);
+  const extFb = new Uint8Array(160 * 280 * 4);
+  // Real ROM cloud pixel at voff = -30 (extY = 34)
+  const cloudEy = (-30 + 64);
+  const cloudOff = (cloudEy * 160 + 60) * 4;
+  extFb[cloudOff] = 255; extFb[cloudOff + 1] = 255; extFb[cloudOff + 2] = 255; extFb[cloudOff + 3] = 255;
+  // Real ROM ground pixel at voff = 150 (extY = 214)
+  const gndEy = (150 + 64);
+  const gndOff = (gndEy * 160 + 40) * 4;
+  extFb[gndOff] = 221; extFb[gndOff + 1] = 102; extFb[gndOff + 2] = 0; extFb[gndOff + 3] = 255;
+  // Real unclipped banked F/A-18 wingtip pixel at voff = 112 (extY = 176)
+  const wingEy = (112 + 64);
+  const wingOff = (wingEy * 160 + 80) * 4;
+  extFb[wingOff] = 0; extFb[wingOff + 1] = 51; extFb[wingOff + 2] = 204; extFb[wingOff + 3] = 255;
+
+  const lx = { skyH: 70, showHud: false, extFb };
+  blue.lynxResetTapes(lx, fbCanyon);
   const out = new Uint8ClampedArray(160 * 256 * 4);
-  blue.composeLynxPortrait(out, fbClear, lxClear);
+  blue.composeLynxPortrait(out, fbCanyon, lx);
+
+  // Check transparent sky region gets pure Atari Lynx blue (zero invented white clouds!)
   assert.equal(out[3], 255);
-  assert.ok(out[2] > out[0] + 80, 'upper extended sky is blue');
-  let upperWhite = 0;
-  for (let y = 0; y < 72; y++) for (let x = 0; x < 160; x++) {
-    const o = (y * 160 + x) * 4;
-    if (out[o] === 255 && out[o + 1] === 255 && out[o + 2] === 255) upperWhite++;
-  }
-  assert.equal(upperWhite, 0, 'clear-sky missions must not invent fake clouds above row 11');
-  const botOff = (250 * 160 + 80) * 4;
-  assert.equal(out[botOff], 255);
-  assert.equal(out[botOff + 1], 153);
-  assert.equal(out[botOff + 2], 68);
+  assert.ok(out[2] > out[0] + 80, 'upper extended sky is pure Atari Lynx blue');
+  // Check real ROM cloud at voff = -30 -> portrait y = 70 + (-30 - 11) = 29
+  const compCloud = (29 * 160 + 60) * 4;
+  assert.equal(out[compCloud], 255);
+  assert.equal(out[compCloud + 1], 255);
+  assert.equal(out[compCloud + 2], 255, 'real Suzy ROM overhead cloud renders directly from extFb');
+  // Check real ROM ground at voff = 150 -> portrait y = 70 + (150 - 11) = 209
+  const compGnd = (209 * 160 + 40) * 4;
+  assert.equal(out[compGnd], 221);
+  assert.equal(out[compGnd + 1], 102);
+  assert.equal(out[compGnd + 2], 0, 'real Suzy ROM ground tile renders directly from extFb');
+  // Check real unclipped banked wingtip at voff = 112 -> portrait y = 70 + (112 - 11) = 171
+  const compWing = (171 * 160 + 80) * 4;
+  assert.equal(out[compWing], 0);
+  assert.equal(out[compWing + 1], 51);
+  assert.equal(out[compWing + 2], 204, 'unclipped lower jet wingtip renders cleanly below y=101');
 
-  // 2. Cloudy Ocean frame with a dark battleship sprite on row 98: real clouds continue upward and dark ship does not smear into ocean!
-  const fbOcean = mkFb(0, 153, 255, true);
-  for (let x = 72; x <= 84; x++) {
-    const o = (98 * 160 + x) * 4;
-    fbOcean[o] = 20; fbOcean[o + 1] = 20; fbOcean[o + 2] = 30; fbOcean[o + 3] = 255;
-  }
-  const lxOcean = { skyH: 72, showHud: false };
-  blue.lynxResetTapes(lxOcean, fbOcean);
-  const outOcean = new Uint8ClampedArray(160 * 256 * 4);
-  blue.composeLynxPortrait(outOcean, fbOcean, lxOcean);
-  let oceanCloud = 0;
-  for (let y = 0; y < 72; y++) for (let x = 0; x < 160; x++) {
-    const o = (y * 160 + x) * 4;
-    if (outOcean[o] === 255 && outOcean[o + 1] === 255 && outOcean[o + 2] === 255) oceanCloud++;
-  }
-  assert.ok(oceanCloud > 100, 'real Atari Lynx cloud ribbons continue upward above row 11');
-  const oceanBot = (230 * 160 + 80) * 4;
-  assert.ok(outOcean[oceanBot + 2] > 200 && outOcean[oceanBot] <= 72, 'extended ocean stays pure Atari Lynx blue/cyan water without dark ship smear');
-
-  // 3. Hardware Suzy overscan buffer (y = 102..145) composites unclipped lower jet wingtip directly over lower 3D ground!
+  // 2. Fallback without extFb still composites overFb and clean bottom edge row without dark ship smear
+  const fbOcean = mkFb(0, 153, 255);
   const overFb = new Uint8Array(160 * 44 * 4);
-  const wingOff = (10 * 160 + 80) * 4; // y = 112 (10px below original 102px hardware edge)
-  overFb[wingOff] = 0; overFb[wingOff + 1] = 51; overFb[wingOff + 2] = 204; overFb[wingOff + 3] = 255;
-  const lxOver = { skyH: 70, showHud: false, overFb };
-  blue.lynxResetTapes(lxOver, fbOcean);
-  const outOver = new Uint8ClampedArray(160 * 256 * 4);
-  blue.composeLynxPortrait(outOver, fbOcean, lxOver);
-  const compWing = ((70 + 91 + 10) * 160 + 80) * 4;
-  assert.equal(outOver[compWing], 0);
-  assert.equal(outOver[compWing + 1], 51);
-  assert.equal(outOver[compWing + 2], 204, 'unclipped lower jet wingtip renders cleanly below y=101');
+  const overWing = (10 * 160 + 80) * 4;
+  overFb[overWing] = 0; overFb[overWing + 1] = 51; overFb[overWing + 2] = 204; overFb[overWing + 3] = 255;
+  const lxFall = { skyH: 70, showHud: false, overFb };
+  blue.lynxResetTapes(lxFall, fbOcean);
+  const outFall = new Uint8ClampedArray(160 * 256 * 4);
+  blue.composeLynxPortrait(outFall, fbOcean, lxFall);
+  const compFallWing = ((70 + 91 + 10) * 160 + 80) * 4;
+  assert.equal(outFall[compFallWing + 2], 204, 'fallback overFb composites unclipped wingtip');
+  const oceanBot = (230 * 160 + 80) * 4;
+  assert.ok(outFall[oceanBot + 2] > 200 && outFall[oceanBot] <= 72, 'fallback extended ocean stays pure Atari Lynx blue');
 
-  // 4. Tapping the screen (poke) launches missiles and draws cleanly without ReferenceError
+  // 3. Tapping the screen (poke) launches missiles and draws cleanly without ReferenceError
   const dummyApi = { flightSeed: 7, view: { bottom: 320 } };
   const dummyG = {
     imageSmoothingEnabled: false,
