@@ -18,6 +18,7 @@ test('lynx-emu.js preserves upstream zlib attribution and stays CSP-clean withou
   assert.equal(src.includes('/home/'), false, 'must not contain local home paths');
   assert.equal(LynxEmu.WIDTH, 160);
   assert.equal(LynxEmu.HEIGHT, 102);
+  assert.equal(LynxEmu.OVER_HEIGHT, 44);
   assert.equal(typeof LynxEmu.create, 'function');
   assert.ok(LynxEmu.Button.A && LynxEmu.Button.B && LynxEmu.Button.OPT1 && LynxEmu.Button.OPT2);
 });
@@ -104,4 +105,30 @@ test('Blue Lightning 160x256 vertical portrait compositor continues real sky, cl
   assert.ok(oceanCloud > 100, 'real Atari Lynx cloud ribbons continue upward above row 11');
   const oceanBot = (230 * 160 + 80) * 4;
   assert.ok(outOcean[oceanBot + 2] > 200 && outOcean[oceanBot] <= 72, 'extended ocean stays pure Atari Lynx blue/cyan water without dark ship smear');
+
+  // 3. Hardware Suzy overscan buffer (y = 102..145) composites unclipped lower jet wingtip directly over lower 3D ground!
+  const overFb = new Uint8Array(160 * 44 * 4);
+  const wingOff = (10 * 160 + 80) * 4; // y = 112 (10px below original 102px hardware edge)
+  overFb[wingOff] = 0; overFb[wingOff + 1] = 51; overFb[wingOff + 2] = 204; overFb[wingOff + 3] = 255;
+  const lxOver = { skyH: 70, showHud: false, overFb };
+  blue.lynxResetTapes(lxOver, fbOcean);
+  const outOver = new Uint8ClampedArray(160 * 256 * 4);
+  blue.composeLynxPortrait(outOver, fbOcean, lxOver);
+  const compWing = ((70 + 91 + 10) * 160 + 80) * 4;
+  assert.equal(outOver[compWing], 0);
+  assert.equal(outOver[compWing + 1], 51);
+  assert.equal(outOver[compWing + 2], 204, 'unclipped lower jet wingtip renders cleanly below y=101');
+
+  // 4. Tapping the screen (poke) launches missiles and draws cleanly without ReferenceError
+  const dummyApi = { flightSeed: 7, view: { bottom: 320 } };
+  const dummyG = {
+    imageSmoothingEnabled: false,
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, translate() {}, scale() {},
+    rotate() {}, transform() {}, fillRect() {}, drawImage() {}, putImageData() {}, moveTo() {}, lineTo() {}, stroke() {},
+  };
+  blue.scene.init(dummyApi);
+  blue.scene.poke(dummyApi, 140, 140);
+  assert.ok(blue.scene.s.missiles.length >= 2, 'poke launches twin homing missiles');
+  blue.scene.step(dummyApi, 1 / 30);
+  assert.doesNotThrow(() => blue.scene.draw(dummyApi, dummyG), 'drawing after poke must never throw');
 });

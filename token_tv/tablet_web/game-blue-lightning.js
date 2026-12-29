@@ -1050,7 +1050,31 @@
       }
     }
 
-    // 4. OPTIONAL CLASSIC 1989 ATARI LYNX TOP HUD BAR (when toggled via top-strip tap)
+    // 4. COMPOSITE UNCLIPPED HARDWARE SUZY OVERSCAN SPRITES (y = 102..145) OVER LOWER 3D GROUND!
+    // Renders the real Atari Lynx F/A-18 lower wingtip, Sidewinder missile & tail fins completely whole when banking/rolling!
+    const overFb = lx.emu && lx.emu.overFb ? lx.emu.overFb : lx.overFb;
+    if (overFb && overFb.length >= 160 * 4) {
+      const overH = Math.min(44, Math.floor(overFb.length / (160 * 4)));
+      for (let oy = 0; oy < overH; oy++) {
+        const dy = coreBot + 1 + oy;
+        if (dy < 0 || dy >= LYNX_VH) break;
+        let sOff = oy * 160 * 4;
+        let dOff = dy * LYNX_VW * 4;
+        for (let x = 0; x < 160; x++) {
+          if (overFb[sOff + 3] > 128) {
+            const r = overFb[sOff], g = overFb[sOff + 1], b = overFb[sOff + 2];
+            const isSnowFill = biome === 'snow' && ((r === 255 && g === 255 && b === 255) || (r === 68 && g === 221 && b === 255) || (r === 0 && g === 187 && b === 255));
+            if (!isSnowFill) {
+              out[dOff] = r; out[dOff + 1] = g; out[dOff + 2] = b; out[dOff + 3] = 255;
+            }
+          }
+          sOff += 4;
+          dOff += 4;
+        }
+      }
+    }
+
+    // 5. OPTIONAL CLASSIC 1989 ATARI LYNX TOP HUD BAR (when toggled via top-strip tap)
     if (lx.showHud) {
       for (let y = 0; y < 11; y++) {
         const sOff = y * 160 * 4;
@@ -1308,10 +1332,10 @@
           else if (++lx.biomeHold >= 3) { lx.biome = det.kind; lx.biomeHold = 0; }
         }
 
-        // Smoothly position the real Lynx playfield for Dock Mode vs Picture Mode inside 160x256
+        // Smoothly position the real Lynx playfield for Dock Mode vs Picture Mode (leaving full vertical room for 90-degree banked wingtips!)
         const vb = (api && api.view && finite(api.view.bottom)) ? clamp(api.view.bottom, 110, H) : H;
         const vbV = Math.round((vb / H) * LYNX_VH);
-        const wantSkyH = vbV < 185 ? clamp(vbV - LYNX_CORE_H - 2, 24, 64) : 72;
+        const wantSkyH = vbV < 185 ? clamp(vbV - LYNX_CORE_H - 14, 18, 54) : 70;
         lx.skyH += (wantSkyH - lx.skyH) * 0.22;
       }
     },
@@ -1353,8 +1377,8 @@
           const tx = 100 + m.tx * 42;
           const ty = Math.max(26, horizonY - 8);
           if (m.age < 0.75) {
-            const mx = Math.round(lerp(m.sx, tx, u));
-            const my = Math.round(lerp(m.sy, ty, u));
+            const mx = Math.round(mix(m.sx, tx, u));
+            const my = Math.round(mix(m.sy, ty, u));
             g.fillStyle = 'rgba(232, 248, 255, ' + (0.72 * (1 - u * 0.35)).toFixed(2) + ')';
             g.fillRect(mx, my + 2, 2, Math.max(4, Math.round(12 * (1 - u * 0.5))));
             g.fillStyle = '#FFE478';
@@ -1462,8 +1486,8 @@
           const tx = 100 + m.tx * 34;
           const ty = Math.max(24, camera.horizon + 8);
           if (m.age < 0.85) {
-            const mx = Math.round(lerp(m.sx, tx, u));
-            const my = Math.round(lerp(m.sy, ty, u));
+            const mx = Math.round(mix(m.sx, tx, u));
+            const my = Math.round(mix(m.sy, ty, u));
             // White smoke contrail + bright missile head
             g.fillStyle = 'rgba(232, 244, 255, ' + (0.65 * (1 - u * 0.4)).toFixed(2) + ')';
             g.fillRect(mx, my + 2, 2, Math.max(3, Math.round(10 * (1 - u * 0.5))));
